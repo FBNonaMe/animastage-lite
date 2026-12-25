@@ -43,7 +43,7 @@ import {
   
   // Scheduling
   runWorkInSlices,
-} from '../render';
+} from './index';
 
 // ============================================================================
 // 1. SETUP OPTIMIZED RENDERER

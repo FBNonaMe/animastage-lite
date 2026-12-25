@@ -30,7 +30,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
     reader.onloadend = () => {
       const dataUrl = reader.result;
       if (typeof dataUrl !== 'string') {
-        reject(new Error('Failed to read video data'));
+        reject(new Error('Failed to read export data'));
         return;
       }
       const comma = dataUrl.indexOf(',');
@@ -52,6 +52,7 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveBlobRe
   }
 
   const safeName = filename.replace(/[^\w.\-]+/g, '_');
+  const project = safeName.endsWith('.animastage');
   const path = `${EXPORT_DIR}/${safeName}`;
 
   try {
@@ -78,10 +79,10 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveBlobRe
     let shared = false;
     try {
       await Share.share({
-        title: 'AnimaStage video',
+        title: project ? 'AnimaStage project' : 'AnimaStage video',
         text: safeName,
         files: [uri],
-        dialogTitle: 'Save video',
+        dialogTitle: project ? 'Save project' : 'Save video',
       });
       shared = true;
     } catch (e) {
@@ -91,7 +92,7 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveBlobRe
       }
     }
 
-    const hint = shared
+    const hint = project ? 'Project saved in Documents/' + path : shared
       ? 'Video saved — pick “Save to Files” or a gallery app in the share menu'
       : `Video saved in app files: Documents/${path}. Open Files → AnimaStage Lite`;
 
@@ -103,7 +104,7 @@ export async function saveBlob(blob: Blob, filename: string): Promise<SaveBlobRe
       message: hint,
     };
   } catch (e) {
-    const msg = (e as Error).message || 'Could not save video on device';
+    const msg = (e as Error).message || 'Could not save file on device';
     console.error('[saveBlob]', e);
     return { ok: false, message: msg };
   }

@@ -10,7 +10,7 @@ export interface ComposerPresetDef {
   id: ComposerPresetId;
   label: string;
   visualFx: Partial<VisualFxSettings>;
-  composer?: Partial<SceneComposerState>;
+  composer?: import('../cinematicRender/types').CinematicComposerPatch;
 }
 
 export const COMPOSER_PRESETS: ComposerPresetDef[] = [
@@ -53,9 +53,11 @@ export const COMPOSER_PRESETS: ComposerPresetDef[] = [
     },
     composer: {
       skyPreset: 'sunset',
-      sunElevation: 18,
-      sunAzimuth: 250,
-      sunColor: '#ffd4a8',
+      lights: {
+        sunElevation: 18,
+        sunAzimuth: 250,
+        sunColor: '#ffd4a8',
+      },
       visualStyle: 'realistic',
       exposure: 0.88,
       temperature: 0.22,
@@ -78,8 +80,10 @@ export const COMPOSER_PRESETS: ComposerPresetDef[] = [
     },
     composer: {
       skyPreset: 'sunset',
-      sunElevation: 12,
-      sunColor: '#ffb080',
+      lights: {
+        sunElevation: 12,
+        sunColor: '#ffb080',
+      },
       visualStyle: 'realistic',
       effectLevels: { bloom: 'low', ao: 'medium' },
     },
@@ -100,8 +104,10 @@ export const COMPOSER_PRESETS: ComposerPresetDef[] = [
     },
     composer: {
       skyPreset: 'night',
-      sunElevation: 8,
-      sunColor: '#8090c0',
+      lights: {
+        sunElevation: 8,
+        sunColor: '#8090c0',
+      },
       visualStyle: 'realistic',
       effectLevels: { bloom: 'low', ao: 'medium' },
     },
@@ -277,8 +283,10 @@ export const COMPOSER_PRESETS: ComposerPresetDef[] = [
     },
     composer: {
       skyPreset: 'blue',
-      sunElevation: 58,
-      sunColor: '#fff4e0',
+      lights: {
+        sunElevation: 58,
+        sunColor: '#fff4e0',
+      },
       exposure: 1,
       visualStyle: 'realistic',
       effectLevels: { bloom: 'low', reflection: 'high' },
@@ -325,7 +333,7 @@ export function getComposerPreset(id: ComposerPresetId): ComposerPresetDef {
 
 export const VISUAL_STYLE_PATCHES: Record<
   ComposerVisualStyleId,
-  { label: string; visualFx: Partial<VisualFxSettings>; composer?: Partial<SceneComposerState> }
+  { label: string; visualFx: Partial<VisualFxSettings>; composer?: import('../cinematicRender/types').CinematicComposerPatch }
 > = {
   default: { label: 'Default', visualFx: {} },
   anime: {
@@ -438,6 +446,7 @@ export function mergeComposerPreset(
   return {
     ...baseComposer,
     ...c,
+    effectLevels: { ...baseComposer.effectLevels, ...c.effectLevels },
     lights: {
       ...baseComposer.lights,
       ...(c.lights ?? {}),

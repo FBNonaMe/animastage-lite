@@ -1,22 +1,24 @@
 import type { AnimaStageScene } from './types';
 import { parseSceneJson } from './codec';
 import {
-  autosaveProjectJson,
   loadAutosaveJson,
+  rememberProjectJson,
   validateProject,
 } from '../../stability/projectValidation';
 import type { AppState } from '../../types';
 
 const STORAGE_KEY = 'as_saved_project_v2';
 
-export function saveSceneToStorage(scene: AnimaStageScene): void {
+export function saveSceneToStorage(scene: AnimaStageScene): boolean {
   try {
     const json = JSON.stringify(scene);
+    const prior = localStorage.getItem(STORAGE_KEY);
     localStorage.setItem(STORAGE_KEY, json);
-    localStorage.setItem('as_saved_project', json);
-    autosaveProjectJson(json);
+    if (prior && prior !== json) rememberProjectJson(prior);
+    // The legacy key remains readable. Duplicating a large scene can exceed the quota.
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
@@ -24,7 +26,7 @@ export function saveSceneToStorage(scene: AnimaStageScene): void {
 export function validateAndSaveScene(
   scene: AnimaStageScene,
   appState?: Pick<AppState, 'models' | 'maxFrames'>
-): void {
+): boolean {
   if (appState) {
     const issues = validateProject(appState as AppState);
     const hard = issues.filter((i) => i.level === 'error');
@@ -32,7 +34,7 @@ export function validateAndSaveScene(
       console.warn('[projectValidation]', hard.map((i) => i.message).join('; '));
     }
   }
-  saveSceneToStorage(scene);
+  return saveSceneToStorage(scene);
 }
 
 export function loadSceneFromStorage(): AnimaStageScene | null {

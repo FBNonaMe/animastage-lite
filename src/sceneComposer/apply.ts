@@ -107,6 +107,8 @@ export function applyVisualStyle(
     ...currentComposer,
     visualStyle: styleId,
     ...(style.composer ?? {}),
+    lights: { ...currentComposer.lights, ...style.composer?.lights },
+    effectLevels: { ...currentComposer.effectLevels, ...style.composer?.effectLevels },
   };
   const visualFx = {
     ...currentFx,

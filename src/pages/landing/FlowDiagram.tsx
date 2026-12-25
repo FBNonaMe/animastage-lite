@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 const STEPS: { label: string; sub: string; icon: LucideIcon }[] = [
-  { label: 'Open Studio', sub: 'UI 3.0', icon: LayoutDashboard },
+  { label: 'Open Studio', sub: 'Web or Android', icon: LayoutDashboard },
   { label: 'Import', sub: 'PMX / VMD', icon: Upload },
   { label: 'Scene Studio', sub: 'Mood + FX', icon: Sun },
   { label: 'Motion', sub: 'VMD / Mocap', icon: Clapperboard },

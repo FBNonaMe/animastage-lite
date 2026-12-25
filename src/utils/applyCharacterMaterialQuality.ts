@@ -41,25 +41,16 @@ export function applyCharacterMaterialQuality(
 
       maps.forEach((tex) => {
         if (!tex) return;
+        const mip = viewportFormat !== '9:16' && !(tex instanceof THREE.CompressedTexture);
+        const min = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+        if (tex.anisotropy === aniso && tex.minFilter === min &&
+            tex.magFilter === THREE.LinearFilter && tex.generateMipmaps === mip) return;
         tex.anisotropy = aniso;
-        // Portrait lite: skip mip chains — saves VRAM with 100+ MMD textures.
-        if (viewportFormat === '9:16') {
-          tex.minFilter = THREE.LinearFilter;
-          tex.generateMipmaps = false;
-        } else {
-          tex.minFilter = THREE.LinearMipMapLinearFilter;
-        }
+        tex.generateMipmaps = mip;
+        tex.minFilter = min;
         tex.magFilter = THREE.LinearFilter;
         tex.needsUpdate = true;
       });
-
-      // Force shader recompilation when viewport format changes
-      mat.needsUpdate = true;
-      
-      // If material is cached in WebGL, mark for recompile
-      if ((mat as any).program) {
-        (mat as any).program = null;
-      }
     });
   });
 }

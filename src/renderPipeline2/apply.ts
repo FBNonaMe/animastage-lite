@@ -14,7 +14,7 @@ import { detectRenderBackend } from './backend';
 export interface RenderPipeline2ApplyResult {
   visualFx: Partial<VisualFxSettings>;
   asrp: Partial<AsrpSettings>;
-  sceneComposer: Partial<SceneComposerState> & {
+  sceneComposer: Partial<Omit<SceneComposerState, 'lights' | 'effectLevels'>> & {
     lights?: Partial<SceneComposerState['lights']>;
   };
   rtxModeEnabled?: boolean;
@@ -150,9 +150,6 @@ export function applyRenderPipeline2(state: RenderPipeline2State): RenderPipelin
     rtxModeEnabled: rp.gi.quality === 'high' || rp.gi.quality === 'ultra' || aoOn,
     characterQuality,
     dynamicSky: { enabled: true },
-    cinemaRender: {
-      softShadows: true,
-    },
     cinematicRender: {
       contactShadows: rp.contactShadows.enabled,
       softShadows: true,

@@ -26,6 +26,7 @@ export async function initNativeShell(): Promise<void> {
   }
 
   App.addListener('backButton', ({ canGoBack }) => {
+    if (!window.dispatchEvent(new Event('animastage:back', { cancelable: true }))) return;
     if (canGoBack) {
       window.history.back();
       return;

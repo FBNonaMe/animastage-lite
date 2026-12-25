@@ -41,8 +41,7 @@ function resolveShaderPackName(
   if (!activeStyleId?.startsWith('pack:')) return undefined;
   const id = activeStyleId.slice(5);
   const pack = installed.find((p) => p.manifest.id === id);
-  if (!pack?.manifest.mmdShader) return pack?.manifest.name;
-  return pack.manifest.name;
+  return pack?.manifest.name;
 }
 
 function inferTimeOfDay(appState: AppState): string | undefined {

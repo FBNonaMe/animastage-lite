@@ -1,4 +1,4 @@
-import type { AppState, CameraEasingId, CameraKeyframe, VisualFxSettings, ViewportFormat } from '../../types';
+import type { AppState, CameraKeyframe, VisualFxSettings, ViewportFormat } from '../../types';
 import type { QualityMode } from '../scene/types';
 import type { SceneComposerState } from '../../sceneComposer/types';
 
@@ -76,7 +76,7 @@ export interface CinematicPathInput {
 
 export interface CinematicLookPatch {
   visualFx: Partial<VisualFxSettings>;
-  sceneComposer?: Partial<SceneComposerState>;
+  sceneComposer?: import('../../cinematicRender/types').CinematicComposerPatch;
   rtxModeEnabled?: boolean;
   characterQuality?: AppState['characterQuality'];
 }

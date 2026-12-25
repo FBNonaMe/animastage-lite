@@ -59,8 +59,8 @@ export function isMmdSkinnedNodeMaterial(
 
 /** Remove false-positive legacy type flags copied from MeshToonMaterial defaults. */
 export function stripLegacyMaterialTypeFlags(material: MmdSkinnedNodeMaterial): void {
-  delete (material as THREE.MeshToonMaterial & { isMeshToonMaterial?: boolean })
+  delete (material as unknown as THREE.MeshToonMaterial & { isMeshToonMaterial?: boolean })
     .isMeshToonMaterial;
-  delete (material as THREE.MeshBasicMaterial & { isMeshBasicMaterial?: boolean })
+  delete (material as unknown as THREE.MeshBasicMaterial & { isMeshBasicMaterial?: boolean })
     .isMeshBasicMaterial;
 }

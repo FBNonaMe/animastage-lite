@@ -316,7 +316,7 @@ export const CINEMATIC_QUALITY_PRESETS: CinematicQualityPresetDef[] = [
         envBrightness: 0.88,
         exposure: 0.9,
         contrast: 1.05,
-        hemisphereIntensity: 1.15,
+        lights: { hemisphereIntensity: 1.15 },
       },
     },
   },

@@ -41,8 +41,17 @@ async function gzipDecompressUtf8(bytes: Uint8Array): Promise<string | null> {
 
 export function isAnimaStageScene(value: unknown): value is AnimaStageScene {
   if (!value || typeof value !== 'object') return false;
-  const o = value as Record<string, unknown>;
-  return o.format === 'animastage' && o.version === 2;
+  const o = value as Partial<AnimaStageScene>;
+  const vector = (v: unknown) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  if (o.format !== 'animastage' || o.version !== 2 || typeof o.name !== 'string' ||
+      !o.settings || !Number.isFinite(o.settings.maxFrames) || o.settings.maxFrames < 1 ||
+      !Number.isFinite(o.settings.currentFrame) || !o.fx?.visualFx || !Array.isArray(o.camera?.keyframes) ||
+      !Array.isArray(o.models) || !Array.isArray(o.motions)) return false;
+  return o.models.every(m => m && typeof m.id === 'string' && typeof m.name === 'string' &&
+    vector(m.position) && (m.rotation == null || vector(m.rotation)) &&
+    (m.scale == null || (Number.isFinite(m.scale) && m.scale > 0)) &&
+    Array.isArray(m.keyframes) && Array.isArray(m.bones) && !!m.morphs) &&
+    o.motions.every(m => m && typeof m.modelId === 'string');
 }
 
 export function parseSceneJson(raw: string): AnimaStageScene {
@@ -50,7 +59,8 @@ export function parseSceneJson(raw: string): AnimaStageScene {
   if (isAnimaStageScene(parsed)) return parsed;
   const legacy = parsed as SavedProjectV1;
   if (legacy && typeof legacy === 'object' && legacy.version === 1) {
-    return migrateV1ToV2(legacy);
+    const migrated = migrateV1ToV2(legacy);
+    if (isAnimaStageScene(migrated)) return migrated;
   }
   throw new Error('Unrecognized scene file format');
 }
@@ -59,15 +69,11 @@ export function serializeSceneJson(scene: AnimaStageScene): string {
   return JSON.stringify(scene, null, 2);
 }
 
-export function downloadSceneFile(scene: AnimaStageScene): void {
+export async function downloadSceneFile(scene: AnimaStageScene) {
   const safeName = scene.name.replace(/[^\w\-]+/g, '_').slice(0, 48) || 'scene';
   const blob = new Blob([serializeSceneJson(scene)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${safeName}${FILE_EXT}`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const { saveBlob } = await import('../../native/saveBlob');
+  return saveBlob(blob, safeName + FILE_EXT);
 }
 
 export async function encodeSceneForUrl(scene: AnimaStageScene): Promise<string> {

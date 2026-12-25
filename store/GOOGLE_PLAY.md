@@ -170,7 +170,7 @@ Your upload key comes from `keystore.properties`.
 - [ ] Content rating completed
 - [ ] English descriptions filled in
 - [ ] Support email set
-- [ ] Test on Android 10+ and at least one API 23 device
+- [ ] Test on Android 10+ and at least one API 24 device
 
 ---
 

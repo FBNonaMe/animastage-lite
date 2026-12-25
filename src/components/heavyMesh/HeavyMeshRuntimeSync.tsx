@@ -9,15 +9,15 @@ interface HeavyMeshRuntimeSyncProps {
   mesh: SkinnedMesh;
 }
 
-/** LOD + cluster culling after animation frame (priority 2). */
+/** LOD + cluster culling without taking over the renderer. */
 export default function HeavyMeshRuntimeSync({ mesh }: HeavyMeshRuntimeSyncProps) {
   const state = getHeavyMeshRuntime(mesh);
 
   useFrame(({ camera }) => {
     if (!state) return;
-    state.sourceMesh.geometry.computeBoundingSphere();
+    if (!state.sourceMesh.geometry.boundingSphere) state.sourceMesh.geometry.computeBoundingSphere();
     updateHeavyMeshRuntime(state, camera);
-  }, 2);
+  });
 
   return null;
 }

@@ -378,7 +378,7 @@ export function applyMaterialDowngrade(
   const heroNames = new Set(opts.heroNames ?? []);
 
   root.traverse((obj) => {
-    if (!obj instanceof THREE.Mesh || !(obj as any).material) return;
+    if (!(obj instanceof THREE.Mesh) || !(obj as any).material) return;
 
     let tier: MaterialTierValue = MaterialTier.MID;
     if (heroNames.has(obj.name)) tier = MaterialTier.HERO;
@@ -415,7 +415,7 @@ export function applyAnisotropyBudget(
 ): void {
   const cap = Math.min(max, renderer.capabilities.getMaxAnisotropy());
   root.traverse((obj) => {
-    if (!obj instanceof THREE.Mesh || !(obj as any).material) return;
+    if (!(obj instanceof THREE.Mesh) || !(obj as any).material) return;
     const mats = Array.isArray((obj as any).material) ? (obj as any).material : [(obj as any).material];
     for (const mat of mats) {
       for (const key in mat) {
@@ -439,7 +439,7 @@ export interface TransparencyAudit {
 export function auditTransparentMaterials(root: THREE.Object3D): TransparencyAudit[] {
   const issues: TransparencyAudit[] = [];
   root.traverse((obj) => {
-    if (!obj instanceof THREE.Mesh || !(obj as any).material) return;
+    if (!(obj instanceof THREE.Mesh) || !(obj as any).material) return;
     const mats = Array.isArray((obj as any).material) ? (obj as any).material : [(obj as any).material];
     for (const mat of mats) {
       if (!(mat as any).transparent) continue;
@@ -721,7 +721,7 @@ export function applyShadowProxiesToMap(
   const proxies: THREE.Mesh[] = [];
 
   root.traverse((obj) => {
-    if (!obj instanceof THREE.Mesh || !obj.geometry) return;
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry) return;
     const tri = obj.geometry.index
       ? obj.geometry.index.count / 3
       : ((obj as any).geometry.getAttribute('position')?.count || 0) / 3;

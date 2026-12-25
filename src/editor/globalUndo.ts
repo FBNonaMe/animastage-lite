@@ -47,7 +47,7 @@ function mergeModelUndo(live: MMDModel, snap: MMDModel): MMDModel {
   const merged = { ...snap };
   for (const key of MODEL_RUNTIME_KEYS) {
     if (key in live) {
-      (merged as MMDModel)[key] = live[key];
+      Object.assign(merged, { [key]: live[key] });
     }
   }
   return merged;

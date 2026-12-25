@@ -1,50 +1,35 @@
-# AnimaStage Lite — Google Play listing copy
-# Package: com.webmmd.suite
-# versionName 1.3.0 · versionCode 7
-# Signing: unchanged (existing upload keystore — do not rotate)
+# AnimaStage Lite · Google Play listing draft
+# com.webmmd.suite · 1.5.1 (14)
 
-## Short description (<=80 chars)
-MMD studio: PMX/GLB, VMD, fidelity look, LUT, Shorts MP4
+## Short description
+
+Animate PMX models with VMD, review poses, save camera views and export video.
 
 ## Full description
-AnimaStage Lite is a full MikuMikuDance-style studio on your phone — not a limited demo.
 
-Load PMX, PMD, or GLB/FBX characters, play VMD motion, grade the look with MMD Fidelity and custom LUTs, frame shots in Camera Studio, and export MP4 for Shorts. Everything runs on your device. No account required.
+AnimaStage Lite brings an MMD animation workspace to Android. Start with an empty scene, import a PMX or PMD model with its textures and add a VMD motion. A ZIP keeps the original folders together.
 
-Features:
-• PMX / PMD / VMD import (drag & drop or folder)
-• GLB / FBX import for Blender and Sketchfab assets
-• MMD Fidelity — classic toon shading and outline
-• Custom LUT (.cube / .3dl) and Bloom ↔ Grade order
-• DDS / BMP textures for older MMD packs
-• Timeline, mocap from video → keyframes
-• Camera Studio / Virtual Cinematography tools
-• 9:16 Shorts and landscape MP4 export
-• Portrait-first studio on Android (Scene, Control, Camera, FX)
+Review your animation
+• Step through poses one frame at a time.
+• Add named markers and jump between them.
+• Loop a section or play it once at preview speeds from 0.25× to 2×.
 
-Your models stay on your device. Client-side only.
+Build the shot
+• Select a VMD clip, isolate one model and adjust its position, rotation and scale.
+• Frame a character, adjust orbit sensitivity and save camera views.
+• Explore lighting, visual styles and FX. Choose portrait or landscape framing for video.
 
-## Release notes v1.3.0
+Keep working
+• Search tools and pin favorites.
+• Save project edits as .animastage files and revisit earlier saves when storage allows.
+• Keep the original models, textures and motions for reopening a project.
 
-What's new in this release:
+Large models and effects require more memory. For a lighter preview, select Performance in Scene.
 
-• MMD Fidelity render mode — classic toon shading plus outline for a desktop-MMD look
-• Custom LUT import (.cube / .3dl) with strength control; drag LUT onto the viewport
-• Effect stack order — Bloom before color grade/LUT, or grade before Bloom (modoki-style)
-• DDS and BMP texture loading for older MMD models (fewer broken materials)
-• Improved vertical 9:16 framing — camera pulls back so characters fit the frame
-• Stronger GLB/FBX support: materials and lighting, mocap bone mapping for generic skeletons
-• Video mocap → timeline keys (body tracks: head, arms, spine, hips)
-• Cinematography Studio (VCS) — director modes, shots, lighting, camera tools
-• Landing and product positioning: full studio on Web and Android (not a demo)
-• Stability fixes: GLB morph/template crash, Canvas eventSource, bloom defaults, import lighting
+## Release notes for 1.5.1
 
-Bug fixes and polish:
-• Over-bright / white GLB materials reduced
-• Bloom and exposure defaults for cinematic and anime looks
-• Safer texture repair when PMX points to missing TGA but BMP/DDS/PNG exist
-• Portrait format no longer crops characters as tightly
-
-## Upload paths
-AAB (Play Console): store/releases/AnimaStage-Lite-v1.3.0-7.aab
-Signed APK (sideload / testing): store/releases/AnimaStage-Lite-v1.3.0-7.apk
+• One English workspace in portrait and landscape.
+• Search and pin tools. Adjust model transforms and switch VMD clips.
+• Step through frames, name markers and loop a range at five preview speeds.
+• Save camera views and recover previous project edits.
+• Improved startup and handling of damaged files, missing assets and large imports.

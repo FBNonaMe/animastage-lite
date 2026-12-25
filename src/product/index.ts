@@ -21,13 +21,11 @@ export {
   dismissOnboardingFlag,
 } from './onboarding';
 export {
-  ProductFlowBar,
   PerformanceOverlay,
   TemplatePicker,
-  shouldShowTimeline,
-  isBeginnerMode,
-  shouldShowAdvancedSidebar,
 } from './ui';
 export { useProductLayer } from './hooks/useProductLayer';
 export * from './cinematic';
+export { analyzeReferenceVideo } from './cinematic';
+export { analyzeReferenceVideo as analyzeVcsReferenceVideo } from './vcs';
 export * from './vcs';

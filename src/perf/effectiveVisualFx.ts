@@ -122,7 +122,9 @@ export function getEffectiveVisualFx(
   if (level >= 4) {
     patch.bloomEnabled = false;
     patch.materialSmoothing = Math.min(visualFx.materialSmoothing ?? 0.55, 0.3);
-    patch.smaaEnabled = true;
+    // Enabling a disabled effect during playback mounts a compositor and
+    // recompiles the skinning and outline shaders mid-frame.
+    patch.smaaEnabled = false;
   }
 
   return { ...base, ...patch };

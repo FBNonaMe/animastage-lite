@@ -99,6 +99,7 @@ export function buildCinematicLook(state: CinematicRenderState): CinematicRender
 
   if (state.volumetricFog) {
     look = mergeLookPatch(look, {
+      visualFx: {},
       sceneComposer: {
         fogEnabled: true,
         fogDensity: Math.max(look.sceneComposer?.fogDensity ?? 0.25, 0.22),
@@ -108,6 +109,7 @@ export function buildCinematicLook(state: CinematicRenderState): CinematicRender
 
   if (!state.softShadows) {
     look = mergeLookPatch(look, {
+      visualFx: {},
       sceneComposer: {
         lights: { sunShadows: state.qualityPreset !== 'safe' },
       },

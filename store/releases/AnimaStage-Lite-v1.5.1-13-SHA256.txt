@@ -1,0 +1,4 @@
+cb2fb6971609130e2e1fdfed510ff67e8694fde57f1adccd5542b0dea773faa5  AnimaStage-Lite-v1.5.1-13.aab
+ac37765e7d7e9fcd2f000977483ffda1e0933012ce7c59500fd328ed14fe8f6b  AnimaStage-Lite-v1.5.1-13-web.zip
+ef0390d0f8949a47e92759d58d97152a06bade0c7f9cc04de6e8ab0ecb2e61b5  AnimaStage-Lite-v1.5.1-13-debug.apk
+ce8c40a6bb784559f805944151273950675c38c8a7e0c330dabc99b4f4551486  AnimaStage-Lite-v1.5.1-13-unsigned.aab

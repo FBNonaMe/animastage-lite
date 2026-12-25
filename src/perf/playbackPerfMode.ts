@@ -1,7 +1,7 @@
 import type { CharacterQuality, ViewportFormat } from '../types';
 import { isPortraitFormat } from '../utils/characterQuality';
 import { getSceneTriangleCount } from './sceneTriangleStress';
-import { LITE_PERF_GOVERNOR_TIERS } from './controller/perfGovernor';
+import { LITE_PERF_GOVERNOR_TIERS } from './controller/governorTiers';
 
 const GOVERNOR_MAX_TIER = LITE_PERF_GOVERNOR_TIERS.length - 1;
 

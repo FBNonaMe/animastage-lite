@@ -134,7 +134,7 @@ function mapRayConfToFx(def: Record<string, number>): StylePackFxConfig {
     aoIntensity: ssdo > 0 ? 3.6 + ssdo * 0.15 : 2.8,
     materialDetailing: true,
     materialSmoothing: ssss > 0 ? 0.62 : 0.48,
-    scenePreset: fog > 0 ? 'dawn' : 'studio',
+    scenePreset: fog > 0 ? 'sunset' : 'studio',
     lightPreset: 'natural',
     colorGrade: tonemapToColorGrade(tonemap),
     toneExposure: tonemap === 5 ? 0.92 : tonemap === 6 ? 1.05 : 1.0,

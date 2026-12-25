@@ -1,6 +1,9 @@
+import { createSecondaryMotion } from '../physics/pmxSecondaryMotion';
+import { applyPmxExpressions } from '../utils/pmxMorphPlayback';
+import { loadStudioMmd, disposeStudioMmd } from '../utils/studioMmd';
 import React, { useEffect, useState, useRef, useMemo, useCallback, useLayoutEffect } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { TransformControls } from '@react-three/drei';
+import { Html, TransformControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { TGALoader } from 'three/addons/loaders/TGALoader.js';
 import { MMDLoader, MMDAnimationHelper, MMDPhysics } from 'three-stdlib';
@@ -88,6 +91,7 @@ import {
   getPhysicsAddParams,
   isAmmoPhysicsBroken,
   markAmmoPhysicsBroken,
+  mmdPhysicsSettings,
   repairStretchedPhysicsBones,
   syncAllPhysicsBodiesFromBones,
   updateMmdPoseSolvers,
@@ -120,9 +124,7 @@ import {
 
 if (typeof window !== 'undefined') {
   (window as Window & { MMDParser?: unknown }).MMDParser =
-    (MMDParserModule as { Parser?: unknown; default?: { Parser?: unknown } }).Parser ||
-    (MMDParserModule as { default?: { Parser?: unknown } }).default?.Parser ||
-    MMDParserModule;
+    MMDParserModule.Parser;
 }
 
 export interface BoneTransformUpdate {
@@ -350,13 +352,15 @@ function isTextureReady(tex: THREE.Texture): boolean {
 }
 
 function fixTexture(tex: THREE.Texture) {
+  const changed = tex.colorSpace !== THREE.SRGBColorSpace || tex.flipY ||
+    tex.wrapS !== THREE.RepeatWrapping || tex.wrapT !== THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
 
   if (isTextureReady(tex)) {
-    tex.needsUpdate = true;
+    if (changed || !tex.version) tex.needsUpdate = true;
     return;
   }
 
@@ -401,7 +405,9 @@ function fixMMDMaterials(root: THREE.Object3D) {
       skinned.castShadow = true;
       skinned.receiveShadow = true;
       skinned.frustumCulled = false;
-      skinned.bindMode = 'detached';
+      // MMDLoader parents bones inside this mesh. Detached mode applies the
+      // parent transform twice and puts characters outside the camera frame.
+      skinned.bindMode = THREE.AttachedBindMode;
       if (typeof skinned.normalizeSkinWeights === 'function') {
         skinned.normalizeSkinWeights();
       }
@@ -419,10 +425,7 @@ function fixMMDMaterials(root: THREE.Object3D) {
     materials.forEach((material) => {
       if (!material) return;
 
-      if ('color' in material && (material as THREE.MeshStandardMaterial).color) {
-        (material as THREE.MeshStandardMaterial).color.setHex(0xffffff);
-      }
-
+      // Preserve PMX diffuse colors, especially when no texture is present.
       const mat = material as THREE.MeshToonMaterial & {
         map?: THREE.Texture;
         alphaMap?: THREE.Texture;
@@ -448,8 +451,10 @@ function fixMMDMaterials(root: THREE.Object3D) {
       if (mat.normalMap) fixTexture(mat.normalMap);
       if (mat.gradientMap) {
         if (isTextureReady(mat.gradientMap)) {
-          mat.gradientMap.colorSpace = THREE.NoColorSpace;
-          mat.gradientMap.needsUpdate = true;
+          if (mat.gradientMap.colorSpace !== THREE.NoColorSpace || !mat.gradientMap.version) {
+            mat.gradientMap.colorSpace = THREE.NoColorSpace;
+            mat.gradientMap.needsUpdate = true;
+          }
         } else {
           fixTexture(mat.gradientMap);
           mat.gradientMap.colorSpace = THREE.NoColorSpace;
@@ -459,6 +464,8 @@ function fixMMDMaterials(root: THREE.Object3D) {
       const needsAlpha = mat.transparent || mat.opacity < 0.999;
       mat.transparent = needsAlpha;
       mat.alphaTest = needsAlpha ? 0.4 : 0.01;
+      // Two-sided cutouts already write depth. Avoid a second skinned pass.
+      if (mat.isMeshToonMaterial) mat.forceSinglePass = true;
       mat.depthWrite = true;
       mat.depthTest = true;
       mat.side = THREE.DoubleSide;
@@ -505,7 +512,7 @@ function getMMDUserData(mesh: THREE.SkinnedMesh): MMDUserData | undefined {
 
 function syncSkeletonBeforePhysics(targetMesh: THREE.SkinnedMesh) {
   targetMesh.updateMatrixWorld(true);
-  targetMesh.skeleton.bones.forEach((bone) => bone.updateMatrixWorld(true));
+  // updateMatrixWorld already traverses the entire bone hierarchy.
   targetMesh.skeleton.update();
 }
 
@@ -693,6 +700,7 @@ interface MMDModelWrapperProps {
   rootGizmoDraggingRef?: React.MutableRefObject<boolean>;
   transformMode?: 'translate' | 'rotate';
   rootManipulatorActive?: boolean;
+  onImportNotice?: (message: string, failed: boolean) => void;
   onModelReady?: (api: MMDModelApi | null) => void;
   onPmxMetadata?: (
     meta: {
@@ -815,6 +823,7 @@ function MMDModelWrapper({
   rootGizmoDraggingRef,
   transformMode = 'rotate',
   rootManipulatorActive = true,
+  onImportNotice,
   onModelReady,
   onPmxMetadata,
   highlightMaterialName = null,
@@ -840,26 +849,17 @@ function MMDModelWrapper({
   apisProfile = null,
   onApisReportUpdate,
 }: MMDModelWrapperProps) {
-  function mergeVmdMotions(vmds: import('../umce/types').VmdMotionData[]) {
-    const base = { ...vmds[0]!, motions: [...(vmds[0]!.motions ?? [])] };
-    for (let i = 1; i < vmds.length; i++) {
-      base.motions.push(...(vmds[i]?.motions ?? []));
-    }
-    return base;
-  }
-
   const vmdBoneRemapRef = useRef(vmdBoneRemap);
   vmdBoneRemapRef.current = vmdBoneRemap;
 
   const loadVmdOntoMesh = useCallback(
     (
       loader: MMDLoader,
-      vmdFetchUrls: string[],
+      primaryUrl: string,
       mmdMesh: THREE.SkinnedMesh,
       onClip: (clip: THREE.AnimationClip) => void,
       onErr?: (err: unknown) => void
     ) => {
-      const primaryUrl = vmdFetchUrls[0];
       if (!primaryUrl) {
         onErr?.(new Error('No VMD URL'));
         return;
@@ -867,15 +867,10 @@ function MMDModelWrapper({
 
       void (async () => {
         try {
-          const buffers = await Promise.all(
-            vmdFetchUrls.map((u) => {
-              const fetchUrl = normalizeBlobFetchUrl(u);
-              return fetchVmdArrayBuffer(fetchUrl);
-            })
-          );
-          const vmds = await Promise.all(buffers.map((b) => parseVmdBuffer(b)));
-          const vmd = vmds.length === 1 ? vmds[0]! : mergeVmdMotions(vmds);
-
+          const buffer = await fetchVmdArrayBuffer(normalizeBlobFetchUrl(primaryUrl));
+          if (meshRef.current !== mmdMesh) return;
+          const vmd = await parseVmdBuffer(buffer);
+          if (meshRef.current !== mmdMesh) return;
           const ctx = extractUmceContextFromMesh(mmdMesh);
           const { canonicalMap, bones } = runUniversalScanner(ctx, mmdMesh);
           const vmdNames = extractVmdBoneNames(vmd);
@@ -895,9 +890,12 @@ function MMDModelWrapper({
     []
   );
 
-  const { gl } = useThree();
+  const gl = useThree(state => state.gl);
+  const secondaryRef = useRef<ReturnType<typeof createSecondaryMotion>>(null);
   const invalidate = useThree((s) => s.invalidate);
   const [mesh, setMesh] = useState<THREE.SkinnedMesh | null>(null);
+  const noticeRef = useRef(onImportNotice);
+  noticeRef.current = onImportNotice;
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [animationReady, setAnimationReady] = useState(false);
@@ -1062,7 +1060,7 @@ function MMDModelWrapper({
     materialDetailing,
     materialSmoothing,
     autoLuminousLevel,
-    hiddenMaterialNames,
+    JSON.stringify(hiddenMaterialNames),
     soloMaterialName,
     renderMode,
   ]);
@@ -1135,6 +1133,7 @@ function MMDModelWrapper({
     const helper = helperRef.current;
     if (!currentMesh || !helper) return;
 
+    secondaryRef.current?.reset();
     syncSkeletonBeforePhysics(currentMesh);
     const meshState = getHelperMeshState(helper, currentMesh);
     if (meshState?.physics) {
@@ -1153,7 +1152,7 @@ function MMDModelWrapper({
     );
     prevRootPositionRef.current.copy(root.position);
     syncPhysicsFromRoot();
-  }, [modelPosition, modelRotation, rootGizmoDraggingRef, syncPhysicsFromRoot]);
+  }, [modelPosition.x, modelPosition.y, modelPosition.z, modelRotation.x, modelRotation.y, modelRotation.z, rootGizmoDraggingRef, syncPhysicsFromRoot]);
 
   const assignRootGroup = useCallback((node: THREE.Group | null) => {
     rootGroupRef.current = node;
@@ -1177,7 +1176,7 @@ function MMDModelWrapper({
   }, [rootManipulatorActive, selectedBone, mesh, proceduralReady, useProcedural]);
 
   const gizmoLayer =
-    hideStagingChrome ? null : (
+    hideStagingChrome || isPlaying || (!showBonePickers && !rootManipulatorActive) ? null : (
       <ModelTransformGizmos
         rootNode={rootNode}
         boneTarget={boneTarget}
@@ -1215,6 +1214,10 @@ function MMDModelWrapper({
         const mesh = meshRef.current;
         const helper = helperRef.current;
         if (!mesh || !helper) return;
+        if (secondaryRef.current) {
+          secondaryRef.current.reset();
+          return;
+        }
         try {
           const state = getHelperMeshState(helper, mesh);
           let animTime: number | null = null;
@@ -1224,7 +1227,8 @@ function MMDModelWrapper({
               ._actions;
             if (acts?.[0]) animTime = acts[0].time;
           }
-          const clip = (state as { activeClip?: THREE.AnimationClip } | undefined)?.activeClip;
+          const clip = (state as { activeClip?: THREE.AnimationClip } | undefined)?.activeClip ??
+            (mixer as (THREE.AnimationMixer & { _actions?: THREE.AnimationAction[] }) | undefined)?._actions?.[0]?.getClip();
           const physOn =
             isAmmoInitialized() &&
             !isAmmoPhysicsBroken() &&
@@ -1314,6 +1318,7 @@ function MMDModelWrapper({
 
   useEffect(() => {
     onModelReady?.(mesh ? buildMeshApi() : useProcedural ? proceduralApiRef.current : null);
+    return () => onModelReady?.(null);
   }, [mesh, useProcedural, buildMeshApi, onModelReady]);
 
   useEffect(() => {
@@ -1456,36 +1461,38 @@ function MMDModelWrapper({
     meshRef.current = null;
 
     let isCurrent = true;
+    const abort = new AbortController();
+    const ownerHelper = helperRef.current;
     let loadedMesh: THREE.SkinnedMesh | null = null;
     let meshAttachedToHelper = false;
-
-    void initAmmo()
-      .then(() => {
-        ammoReadyRef.current = isAmmoInitialized();
-        if (isCurrent) setAmmoReady(ammoReadyRef.current);
-      })
-      .catch((error) => {
-        console.error('[MMD] Ammo.js failed to initialize — physics disabled:', error);
-        ammoReadyRef.current = false;
-        if (isCurrent) setAmmoReady(false);
-      });
 
     void (() => {
       if (!isCurrent) return;
 
       let manager: THREE.LoadingManager;
       if (fileMap) {
-        manager = customManager ?? createMMDTextureManager(fileMap);
+        manager = createMMDTextureManager(fileMap);
       } else {
         manager = customManager ?? new THREE.LoadingManager();
         const tgaLoader = new TGALoader(manager);
         manager.addHandler(/\.tga$/i, tgaLoader);
       }
 
+      let waitingForMaps = false;
+      let finishMaps!: () => void;
+      const mapsReady = new Promise<void>(done => { finishMaps = done; });
+      const previousStart = manager.onStart;
+      manager.onStart = (...args) => {
+        waitingForMaps = true;
+        previousStart?.(...args);
+      };
       const previousOnLoad = manager.onLoad;
       manager.onLoad = () => {
+        waitingForMaps = false;
+        finishMaps();
         previousOnLoad?.();
-        if (loadedMesh && isCurrent) {
+        if (loadedMesh && isCurrent && meshRef.current === loadedMesh) {
+          invalidate();
           applyCharacterMaterialPipeline(
             loadedMesh,
             characterQualityRef.current,
@@ -1514,6 +1521,7 @@ function MMDModelWrapper({
         configureAnimationHelper(helperRef.current, mmdMesh);
 
         const eligibility = evaluatePhysicsEligibility(mmdMesh);
+        secondaryRef.current = createSecondaryMotion(mmdMesh);
         const physicsWanted =
           isAmmoInitialized() &&
           !isAmmoPhysicsBroken() &&
@@ -1521,7 +1529,9 @@ function MMDModelWrapper({
           physicsSimulationRef.current &&
           eligibility.allowed;
 
-        if (!eligibility.allowed && physicsModeRef.current !== 'off') {
+        if (secondaryRef.current && physicsModeRef.current !== 'off') {
+          noticeRef.current?.('Lightweight hair and cloth physics enabled', false);
+        } else if (!eligibility.allowed && physicsModeRef.current !== 'off') {
           console.info(
             `[MMD] Physics skipped (${eligibility.reason}, ${eligibility.rigidBodyCount} bodies) — animation/IK only`
           );
@@ -1588,14 +1598,17 @@ function MMDModelWrapper({
         syncSkeletonBeforePhysics(mmdMesh);
       };
 
-      const revealMesh = (mmdMesh: THREE.SkinnedMesh) => {
+      const revealMesh = async (mmdMesh: THREE.SkinnedMesh) => {
         if (!isCurrent) {
-          mmdMesh.geometry?.dispose();
-          const mats = Array.isArray(mmdMesh.material) ? mmdMesh.material : [mmdMesh.material];
-          mats.forEach((m) => m?.dispose());
+          disposeStudioMmd(mmdMesh);
           return;
         }
 
+        loadedMesh = mmdMesh;
+        if (waitingForMaps) {
+          await Promise.race([mapsReady, new Promise(resolve => setTimeout(resolve, 1600))]);
+          if (!isCurrent) return;
+        }
         sanitizeMeshMorphAttributes(mmdMesh);
         captureOriginalMaterialOpacity(mmdMesh);
         if (mmdLiteRef.current?.freezeTwistBones) freezeTwistBones(mmdMesh);
@@ -1617,7 +1630,6 @@ function MMDModelWrapper({
         );
         alignMeshFeetToRoot(mmdMesh);
         snapshotMmdRestPose(mmdMesh);
-        loadedMesh = mmdMesh;
         meshRef.current = mmdMesh;
         if (isAnimeNprMode(renderMode)) {
           registerAnimeNprModel(mmdMesh);
@@ -1642,7 +1654,8 @@ function MMDModelWrapper({
       const finishAnimation = (mmdMesh: THREE.SkinnedMesh, animation?: THREE.AnimationClip) => {
         if (!isCurrent) return;
 
-        void initAmmo()
+        const ready = evaluatePhysicsEligibility(mmdMesh).allowed ? initAmmo() : Promise.resolve();
+        void ready
           .catch((error) => {
             console.warn('[MMD] Ammo unavailable — physics disabled:', error);
           })
@@ -1664,19 +1677,8 @@ function MMDModelWrapper({
               helperRef.current?.enable('animation', false);
               setAnimationReady(true);
 
-              const urlsAtLoad = vmdBlobUrlsRef.current;
-              if (urlsAtLoad?.length) {
-                const idx = Math.min(
-                  Math.max(0, activeVmdIndexRef.current),
-                  urlsAtLoad.length - 1
-                );
-                lastInstalledVmdKeyRef.current = `${idx}|${urlsAtLoad[idx] ?? ''}`;
-              }
-
               const frameCount = Math.max(1, Math.ceil(animation.duration * MMD_FPS));
-              const notifyLoaded = () => onAnimationLoadedRef.current?.(frameCount, []);
-              notifyLoaded();
-              requestAnimationFrame(notifyLoaded);
+              onAnimationLoadedRef.current?.(frameCount, []);
             } else {
               hasVmdRef.current = false;
               // Mesh is attached without a clip — still "ready", otherwise a VMD
@@ -1688,48 +1690,43 @@ function MMDModelWrapper({
           });
       };
 
-      const onModelLoaded = (mmdMesh: THREE.SkinnedMesh, animation?: THREE.AnimationClip) => {
-        revealMesh(mmdMesh);
-        finishAnimation(mmdMesh, animation);
-      };
-
-      loader.load(
-        url,
-        (mmdMesh) => {
-          if (vmdBlobUrls && vmdBlobUrls.length > 0) {
-            revealMesh(mmdMesh);
-
-            const vmdFetchUrls = vmdBlobUrls.map((u) =>
-              fileMap ? resolveAssetUrl(u, fileMap) : normalizeBlobFetchUrl(u)
-            );
+      void loadStudioMmd(loader, url, abort.signal, message => noticeRef.current?.(message, false))
+        .then(async (mmdMesh) => {
+          await revealMesh(mmdMesh);
+          if (!isCurrent) return;
+          const urls = vmdBlobUrlsRef.current;
+          if (urls?.length) {
+            const index = Math.min(Math.max(0, activeVmdIndexRef.current), urls.length - 1);
+            const activeUrl = urls[index];
+            lastInstalledVmdKeyRef.current = index + '|' + activeUrl;
             loadVmdOntoMesh(
               loader,
-              vmdFetchUrls,
+              fileMap ? resolveAssetUrl(activeUrl, fileMap) : normalizeBlobFetchUrl(activeUrl),
               mmdMesh,
               (animation) => finishAnimation(mmdMesh, animation),
               (err) => {
                 console.error('[MMD] VMD load error:', err);
+                if (isCurrent) noticeRef.current?.(String(err), true);
                 finishAnimation(mmdMesh);
               }
             );
           } else {
-            onModelLoaded(mmdMesh);
+            finishAnimation(mmdMesh);
           }
-        },
-        undefined,
-        (err) => {
+        }).catch((err) => {
+          if (!isCurrent) return;
           console.warn('[MMD] Model load error:', err);
-          if (isCurrent) {
-            setLoadError(true);
-            setLoading(false);
-            setUseProcedural(true);
-          }
-        }
-      );
+          setLoadError(true);
+          setLoading(false);
+          noticeRef.current?.(err instanceof Error ? err.message : String(err), true);
+        });
     })();
 
     return () => {
       isCurrent = false;
+      abort.abort();
+      secondaryRef.current?.reset();
+      secondaryRef.current = null;
       meshAttachedToHelper = false;
       initialVmdAppliedRef.current = false;
       lastInstalledVmdKeyRef.current = null;
@@ -1738,125 +1735,41 @@ function MMDModelWrapper({
         loadedMesh.remove(physicsDebugRef.current);
         physicsDebugRef.current = null;
       }
-      if (loadedMesh && helperRef.current) {
-        safeRemoveMeshFromHelper(helperRef.current, loadedMesh);
+      if (loadedMesh && ownerHelper) {
+        safeRemoveMeshFromHelper(ownerHelper, loadedMesh);
       }
-      if (loadedMesh) {
-        loadedMesh.geometry?.dispose();
-        const mats = Array.isArray(loadedMesh.material)
-          ? loadedMesh.material
-          : [loadedMesh.material];
-        mats.forEach((m) => m?.dispose());
-      }
+      if (loadedMesh) disposeStudioMmd(loadedMesh);
       meshRef.current = null;
-      onModelReady?.(null);
     };
-  }, [url, customManager, fileMap, onModelReady]);
+    // Selection only changes which model publishes its API. Never reload a
+    // GPU mesh, animations or physics when selecting a different character.
+  }, [url, customManager]);
 
   const restoreBindPose = useCallback((mesh: THREE.SkinnedMesh) => {
-    const rest = mesh.userData.mmdRestPose as
-      | Record<string, [number, number, number]>
-      | undefined;
-    if (rest) {
-      for (const bone of mesh.skeleton.bones) {
-        const base = rest[bone.name];
-        if (base) bone.rotation.set(base[0], base[1], base[2]);
-      }
-      mesh.skeleton.update();
-    } else {
-      resetMeshBindPose(mesh);
-    }
+    // Restore translations too. VMD centre and IK offsets survive a rotation-only reset.
+    resetMeshBindPose(mesh);
+    mesh.morphTargetInfluences?.fill(0);
   }, []);
 
+  // The frame callback owns the mixer, including paused scrubs. Do not seek
+  // three more times in effects on every clip switch or speed change.
   useEffect(() => {
     if (!animationReady || !meshRef.current || !helperRef.current) return;
-    wasPlayingRef.current = false;
-    const helper = helperRef.current;
-    const mesh = meshRef.current;
-    // VMD wins while enabled — timeline keys must not mute the motion clip.
-    const useVmd =
-      (vmdBlobUrlsRef.current?.length ?? 0) > 0 &&
-      vmdPlaybackEnabledRef.current &&
-      !activeTemplateIdRef.current;
-    if (!useVmd) {
-      helper.enable('animation', false);
-      return;
+    if (activeTemplateId || !vmdPlaybackEnabled || !vmdBlobUrls?.length) {
+      helperRef.current.enable('animation', false);
+      secondaryRef.current?.reset();
+      if (vmdBlobUrls?.length) restoreBindPose(meshRef.current);
     }
-    // Demand frameloop: do not leave animation on while paused — restore T-pose at 0.
-    const playing = isPlayingRef.current;
-    const frame = playing ? playheadRef.current : currentFrameRef.current;
-    if (!playing && frame <= 0.05) {
-      helper.enable('animation', false);
-      restoreBindPose(mesh);
-    } else if (!playing) {
-      helper.enable('animation', true);
-      scrubMmdHelperToTime(helper, mesh, frameToTime(frame, MMD_FPS));
-      helper.enable('animation', false);
-    } else {
-      helper.enable('animation', true);
-      scrubMmdHelperToTime(helper, mesh, frameToTime(frame, MMD_FPS));
-    }
-  }, [animationReady, restoreBindPose]);
-
-  // When a template is applied / removed, sync the helper animation flag immediately
-  // so VMD and timeline never fight each other.
-  useEffect(() => {
-    const helper = helperRef.current;
-    const mesh = meshRef.current;
-    if (!helper || !mesh || !animationReady) return;
-
-    const useVmd =
-      (vmdBlobUrlsRef.current?.length ?? 0) > 0 &&
-      vmdPlaybackEnabledRef.current &&
-      !activeTemplateId;
-
-    // If switching to timeline mode, also rewind mixer to frame 0 to prevent
-    // VMD pose leaking into the first timeline frame.
-    if (!useVmd) {
-      helper.enable('animation', false);
-      scrubMmdHelperToTime(helper, mesh, 0);
-      restoreBindPose(mesh);
-      return;
-    }
-
-    const playing = isPlayingRef.current;
-    const frame = playing ? playheadRef.current : currentFrameRef.current;
-    if (!playing && frame <= 0.05) {
-      helper.enable('animation', false);
-      restoreBindPose(mesh);
-    } else {
-      helper.enable('animation', playing);
-      if (!playing) {
-        scrubMmdHelperToTime(helper, mesh, frameToTime(frame, MMD_FPS));
-        helper.enable('animation', false);
-      }
-    }
-  }, [activeTemplateId, animationReady, vmdPlaybackEnabled, restoreBindPose]);
-
-  // STOP / scrub to 0 while paused: demand frameloop may not run useFrame — force T-pose.
-  useEffect(() => {
-    const helper = helperRef.current;
-    const mesh = meshRef.current;
-    if (!helper || !mesh || !animationReady) return;
-    const useVmd =
-      (vmdBlobUrls?.length ?? 0) > 0 &&
-      vmdPlaybackEnabled &&
-      !activeTemplateId;
-    if (!useVmd || isPlaying) return;
-    if (currentFrame > 0.05) {
-      helper.enable('animation', true);
-      scrubMmdHelperToTime(helper, mesh, frameToTime(currentFrame, MMD_FPS));
-      helper.enable('animation', false);
-      invalidate();
-      return;
-    }
-    helper.enable('animation', false);
-    restoreBindPose(mesh);
     invalidate();
+  }, [activeTemplateId, animationReady, vmdBlobUrls, vmdPlaybackEnabled, restoreBindPose, invalidate]);
+
+  useEffect(() => {
+    if (!isPlaying && animationReady) invalidate();
   }, [
     activeTemplateId,
     animationReady,
     currentFrame,
+    playSpeed,
     invalidate,
     isPlaying,
     restoreBindPose,
@@ -1888,6 +1801,8 @@ function MMDModelWrapper({
     const currentMesh = meshRef.current;
     if (!helper || !currentMesh || !mmdLite) return;
     syncMmdLitePhysicsConfig(mmdLite);
+    const secondary = secondaryRef.current;
+    secondary?.restore();
     const meshState = getHelperMeshState(helper, currentMesh);
     if (meshState?.physics) {
       applyPhysicsLiveSettings(meshState.physics);
@@ -1923,11 +1838,12 @@ function MMDModelWrapper({
 
     loadVmdOntoMesh(
       loader,
-      [vmdUrl],
+      vmdUrl,
       mesh,
       (clip) => {
         const helper = helperRef.current;
-        if (!helper || !meshRef.current) return;
+        if (!helper || meshRef.current !== mesh) return;
+        secondaryRef.current?.reset();
 
         if (mmdLiteRef.current) syncMmdLitePhysicsConfig(mmdLiteRef.current);
         const physOn =
@@ -1938,7 +1854,7 @@ function MMDModelWrapper({
         setPlayheadFrame(0);
 
         const settlePhysics = () => {
-          if (!helperRef.current || !meshRef.current) return;
+          if (!helperRef.current || meshRef.current !== mesh) return;
           if (physOn) {
             helperRef.current.enable('physics', true);
             const meshState = getHelperMeshState(helperRef.current, meshRef.current);
@@ -1956,14 +1872,20 @@ function MMDModelWrapper({
           animationReadyRef.current = true;
         };
 
-        // Two frames so skeleton + mixer pose settle before Bullet reset.
-        requestAnimationFrame(() => requestAnimationFrame(settlePhysics));
+        // Only a live Bullet world needs two frames for its pose to settle.
+        if (getHelperMeshState(helper, mesh)?.physics) {
+          requestAnimationFrame(() => requestAnimationFrame(settlePhysics));
+        } else {
+          settlePhysics();
+        }
 
         const frameCount = Math.max(1, Math.ceil(clip.duration * MMD_FPS));
         onAnimationLoadedRef.current?.(frameCount, []);
       },
       (err) => {
-        console.error('[MMD] VMD switch error:', err);
+        if (meshRef.current !== mesh) return;
+        noticeRef.current?.(String(err), true);
+        console.warn('[MMD] VMD switch error:', err);
         setAnimationReady(true);
       }
     );
@@ -2019,6 +1941,8 @@ function MMDModelWrapper({
     if (!currentMesh || !helperRef.current) return;
 
     const helper = helperRef.current;
+    const secondary = secondaryRef.current;
+    secondary?.restore();
     const meshState = getHelperMeshState(helper, currentMesh);
     const hasLayerKeys = (animLayersRef.current ?? []).some((l) => l.keyframes.length > 0);
     const hasManualTimeline =
@@ -2067,16 +1991,8 @@ function MMDModelWrapper({
         helper.enable('animation', true);
         const speedFactor = Math.max(0.001, playSpeedRef.current / MMD_FPS);
         const time = frameToTime(activeFrame, MMD_FPS);
-        // Offline MP4 / paused scrub: helper-safe absolute seek.
-        // Live (interactive) + Play: delta only — seek+update(0) freezes MMD pose.
-        const offlineOrPausedScrub =
-          (capturing && !isInteractiveRecordingCapture()) || (!playing && !capturing);
-        if (offlineOrPausedScrub) {
-          scrubMmdHelperToTime(helper, currentMesh, time);
-        } else {
-          helper.update(delta * speedFactor);
-          currentMesh.skeleton?.update();
-        }
+        // Use the same clock as the timeline, including scrubs, loops and demand-mode resumes.
+        scrubMmdHelperToTime(helper, currentMesh, time * speedFactor);
       }
     } else {
       helper.enable('animation', false);
@@ -2215,6 +2131,17 @@ function MMDModelWrapper({
       }
     }
 
+    if (secondary) {
+      const active = physicsSimulationRef.current && physicsModeRef.current !== 'off' &&
+        modelVisibleRef.current && (playing || capturing || physicsModeRef.current === 'anytime');
+      if (active) {
+        secondary.step(capturing && !isInteractiveRecordingCapture() ? 1 / MMD_FPS : delta,
+          activeFrame, mmdPhysicsSettings.physicsGravity, mmdPhysicsSettings.physicsWind);
+      } else {
+        secondary.reset();
+      }
+    }
+    applyPmxExpressions(currentMesh);
     wasPlayingRef.current = playing;
   });
 
@@ -2229,15 +2156,18 @@ function MMDModelWrapper({
           {!hideStagingChrome && rootManipulatorActive && (
             <RootMarkerVisual onSelectRoot={onSelectRoot} />
           )}
-          <mesh position={[0, 8, 0]}>
-            <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#39c5bb" wireframe />
-      </mesh>
+          <Html center position={[0, 8, 0]} zIndexRange={[5, 0]} style={{pointerEvents:'none'}}>
+            <div role="status" style={{whiteSpace:'nowrap',borderRadius:10,padding:'10px 16px',background:'#101a29',color:'#83eadc'}}>
+              Loading model…
+            </div>
+          </Html>
         </group>
         {gizmoLayer}
       </>
     );
   }
+
+  if (loadError && !useProcedural) return null;
 
   if (mesh && !loadError) {
     return (

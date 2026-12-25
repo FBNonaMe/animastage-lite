@@ -22,7 +22,7 @@ export function buildAutoScene(state: AppState): AutoSceneResult {
     report.push('Motion detected — stage-friendly lighting');
   }
 
-  if (profile.gpuTier === 'low' || profile.gpuTier === 'mid') {
+  if (profile.gpuTier === 'performance' || profile.gpuTier === 'medium' || profile.gpuTier === 'balanced') {
     presetId = profile.hasAnimation ? 'studio' : 'indoor';
     report.push('GPU-aware — lighter effects');
   }
@@ -54,7 +54,7 @@ export function buildAutoScene(state: AppState): AutoSceneResult {
     state.sceneComposer ?? DEFAULT_SCENE_COMPOSER
   );
 
-  if (profile.gpuTier === 'low') {
+  if (profile.gpuTier === 'performance') {
     visualFx.bloomEnabled = false;
     visualFx.ssaoEnabled = false;
     visualFx.particlesEnabled = false;

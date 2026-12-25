@@ -73,9 +73,11 @@ const PRESETS: Record<CinematicLightingPresetId, CinematicLookPatch> = {
     },
     sceneComposer: {
       skyPreset: 'sunset',
-      sunElevation: 18,
-      sunAzimuth: 250,
-      sunColor: '#ffd4a8',
+      lights: {
+        sunElevation: 18,
+        sunAzimuth: 250,
+        sunColor: '#ffd4a8',
+      },
       exposure: 0.88,
       temperature: 0.25,
       effectLevels: { bloom: 'low', ao: 'medium', reflection: 'medium', dof: 'off' },
@@ -94,7 +96,9 @@ const PRESETS: Record<CinematicLightingPresetId, CinematicLookPatch> = {
     },
     sceneComposer: {
       skyPreset: 'sunset',
-      sunElevation: 8,
+      lights: {
+        sunElevation: 8,
+      },
       exposure: 0.85,
       saturation: 1.12,
       effectLevels: { bloom: 'medium', ao: 'low', reflection: 'low', dof: 'off' },
@@ -114,7 +118,9 @@ const PRESETS: Record<CinematicLightingPresetId, CinematicLookPatch> = {
     },
     sceneComposer: {
       skyPreset: 'night',
-      sunElevation: -10,
+      lights: {
+        sunElevation: -10,
+      },
       exposure: 0.72,
       effectLevels: { bloom: 'medium', ao: 'medium', reflection: 'low', dof: 'off' },
     },
@@ -134,7 +140,9 @@ const PRESETS: Record<CinematicLightingPresetId, CinematicLookPatch> = {
     sceneComposer: {
       skyPreset: 'night',
       visualStyle: 'anime',
-      sunColor: '#ff00aa',
+      lights: {
+        sunColor: '#ff00aa',
+      },
       exposure: 0.78,
       saturation: 1.2,
       effectLevels: { bloom: 'high', ao: 'medium', reflection: 'medium', dof: 'off' },
@@ -193,8 +201,10 @@ const PRESETS: Record<CinematicLightingPresetId, CinematicLookPatch> = {
     },
     sceneComposer: {
       skyPreset: 'night',
-      sunColor: '#a8c8ff',
-      sunElevation: 35,
+      lights: {
+        sunColor: '#a8c8ff',
+        sunElevation: 35,
+      },
       exposure: 0.68,
       temperature: -0.2,
       effectLevels: { bloom: 'low', ao: 'medium', reflection: 'low', dof: 'off' },
@@ -232,7 +242,9 @@ const PRESETS: Record<CinematicLightingPresetId, CinematicLookPatch> = {
     },
     sceneComposer: {
       skyPreset: 'blue',
-      sunElevation: 42,
+      lights: {
+        sunElevation: 42,
+      },
       exposure: 0.95,
       effectLevels: { bloom: 'low', ao: 'low', reflection: 'medium', dof: 'off' },
     },

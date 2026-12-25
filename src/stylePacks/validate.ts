@@ -34,6 +34,8 @@ const FX_KEYS = new Set([
   'toneExposure',
   'ssaoEnabled',
   'ssaoIntensity',
+  'postFxStackEnabled',
+  'godRaysDensity',
   'godRaysEnabled',
   'smaaEnabled',
   'materialDetailing',

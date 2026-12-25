@@ -190,7 +190,7 @@ export const PHOTO_WEATHER: PhotoWeatherDef[] = [
   { id: 'fog', label: 'Fog', dynamicSky: { enabled: true, weather: 'fog' }, visualFx: { weatherPreset: 'fog' } },
   { id: 'storm', label: 'Storm', dynamicSky: { enabled: true, weather: 'storm' }, visualFx: { weatherPreset: 'storm', precipIntensity: 1 } },
   { id: 'cloudy', label: 'Cloudy', dynamicSky: { enabled: true, weather: 'cloudy' } },
-  { id: 'wind', label: 'Wind', dynamicSky: { enabled: true, weather: 'wind', windStrength: 0.8 } },
+  { id: 'wind', label: 'Wind', dynamicSky: { enabled: true, weather: 'wind' } },
   { id: 'golden_hour', label: 'Golden Hour', dynamicSky: { enabled: true, weather: 'clear', timeHours: 17.5 } },
   { id: 'blue_hour', label: 'Blue Hour', dynamicSky: { enabled: true, weather: 'clear', timeHours: 20.2 } },
 ];

@@ -349,15 +349,10 @@ export function cameraFromThree(
 }
 
 export function cameraFromSnapshot(snapshot: CameraSnapshot): import('./types').PathTracerCamera {
-  return {
-    position: snapshot.position,
-    target: snapshot.target,
-    fov: snapshot.fov,
-    aperture: 0.025,
-    focusDist: Math.hypot(
-      snapshot.position[0] - snapshot.target[0],
-      snapshot.position[1] - snapshot.target[1],
-      snapshot.position[2] - snapshot.target[2]
-    ),
-  };
+  const camera = new THREE.PerspectiveCamera(snapshot.fov);
+  camera.position.fromArray(snapshot.position);
+  const target = new THREE.Vector3(...snapshot.target);
+  camera.lookAt(target);
+  return cameraFromThree(camera, { aperture: 0.025, focusDist: camera.position.distanceTo(target) });
 }
+

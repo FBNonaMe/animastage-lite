@@ -57,7 +57,7 @@ export function applyEffectQualityBudget(
   };
 }
 
-export function suggestQualityModeFromFps(fps: number): import('../scene/types').QualityMode {
+export function suggestQualityModeFromFps(fps: number): import('../../scene/types').QualityMode {
   if (fps >= 50) return 'quality';
   if (fps >= 32) return 'balanced';
   return 'performance';

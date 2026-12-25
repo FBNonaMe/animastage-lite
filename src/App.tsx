@@ -1,7 +1,7 @@
+import UnifiedStudio from './studio/UnifiedStudio';
+import { previewFrame, type PreviewView } from './camera/previewNavigation';
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { Video } from 'lucide-react';
-import TopMenu from './components/TopMenu';
-import Sidebar from './components/Sidebar';
 import Viewport from './components/Viewport';
 import { BoneTransformUpdate, type MMDModelApi } from './components/MMDModelWrapper';
 import ModelImportDialog from './components/importSettings/ModelImportDialog';
@@ -42,7 +42,7 @@ import { fixScenePhysics, clearPhysicsInstabilityHint, warnDuplicateModelImport 
 import { playheadRef, MMD_FPS, setPlayheadFrame } from './utils/playhead';
 import { createEmptyKeyframes } from './components/TimelineLogic';
 import { createEmptyCameraKeyframes } from './components/CameraLogic';
-import { CINEMATIC_VERTICAL_FX, DEFAULT_VISUAL_FX } from './templates/animationTemplates';
+import { DEFAULT_VISUAL_FX } from './templates/animationTemplates';
 import { DEFAULT_CAMERA_STUDIO } from './camera/cameraStudioDefaults';
 import { DEFAULT_REFERENCE_CAMERA } from './referenceCamera';
 import ReferenceCameraStudioPanel from './components/referenceCamera/ReferenceCameraStudioPanel';
@@ -75,26 +75,14 @@ import { useCollab } from './hooks/useCollab';
 import type { CollabClipPayload } from './collab/collabSync';
 import { useStudioLayout } from './hooks/useStudioLayout';
 import { useAdaptiveStudio } from './hooks/useAdaptiveStudio';
-import type { MobilePanelTab } from './hooks/useStudioLayout';
 import FxSettingsPanel from './components/FxSettingsPanel';
 import { useSmartVideoMetadata } from './hooks/useSmartVideoMetadata';
 import type { SmartVideoMetadata } from './smartMetadata/types';
-import DesktopLayout from './layout/DesktopLayout';
-import ProMobileShell from './layout/proMobile/ProMobileShell';
-import type { ProMobileTab } from './layout/proMobile/types';
-import StudioUi3Shell from './uiVersions/studio3/StudioUi3Shell';
-import { createStudio3Panels, type Studio3PanelSources } from './uiVersions/studio3/createStudio3Panels';
-import { workspaceToStudioPanel } from './layout/adaptiveMobile';
+import { createStudioPanels, type StudioPanelSources } from './studio/panels/createStudioPanels';
 import {
   defaultViewportFormat,
   persistViewportFormat,
 } from './utils/viewportFormatPreference';
-import {
-  InterfaceSelectionScreen,
-  MigrationTips,
-  UiComparisonPanel,
-  hasChosenEditorInterface,
-} from './uiVersions';
 import { getCameraStudioPreset } from './camera/cameraStudioPresets';
 import { getMobileSafeStatePatch } from './config/mobileSafeMode';
 import {
@@ -107,15 +95,7 @@ import { buildInstantDemoModel } from './demos/buildDemoModel';
 import { FEATURED_DEMO_ID, getDemoScene } from './demos/demoCatalog';
 import { loadDemoPack } from './demos/loadDemoScene';
 import type { InstantDemoScene } from './demos/types';
-import StudioFlowBar from './components/flow/StudioFlowBar';
 import { useProductLayer } from './product/hooks/useProductLayer';
-import {
-  ResultFirstBar,
-  shouldAutoLoadDemo,
-  markResultFirstDone,
-} from './product/onboarding';
-import TemplatePicker from './product/ui/TemplatePicker';
-import { shouldShowTimeline, isBeginnerMode } from './product/ui/beginnerMode';
 import { consumeForkScene, hasForkParam } from './product/share/fork';
 import ViewerForkBar from './product/ux/ViewerForkBar';
 import ProductShortsFlow, { type ProductShortsFlowHandle } from './product/ux/ProductShortsFlow';
@@ -138,8 +118,9 @@ import {
 } from './product/cinematic';
 import { DEFAULT_VCS_STATE, useVcs } from './product/vcs';
 import CinematographyStudioOverlay from './components/cinematic/CinematographyStudioOverlay';
+import { qualityModeToPatch } from './product/scene/qualityMode';
 import type { AnimaStageScene } from './product/scene/types';
-import { isNativeApp } from './utils/platform';
+import { isNativeApp, isMobileRuntime } from './utils/platform';
 import { nativeStudioStatePatch } from './native/nativeStudioBootstrap';
 import { DEFAULT_SCENE_COMPOSER, normalizeSceneComposerLights } from './sceneComposer';
 import type { SceneComposerState } from './sceneComposer';
@@ -252,7 +233,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   }, [isViewer]);
 
   // App primary state
-  const [appState, setAppState] = useState<AppState>(() => ({
+  const blankScene = (): AppState => ({
     objects: [
       { id: 'camera_main', name: 'Main Camera [Orbit]', type: 'camera', visible: true },
       { id: 'light_directional', name: 'Directional Light [Sun]', type: 'light', visible: true },
@@ -263,7 +244,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     currentFrame: 0,
     maxFrames: 120,
     isPlaying: false,
-    physicsMode: isNativeApp() ? 'playtime' : 'anytime',
+    physicsMode: 'playtime',
     mmdLite: { ...DEFAULT_MMD_LITE_CONFIG },
     playSpeed: 30, // 30 Frames Per Second
     timelineActiveTrack: null,
@@ -273,26 +254,25 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     cameraVmdBlobUrl: null,
     cameraVmdFileName: null,
     hasCameraVmd: false,
-    visualFx: { ...DEFAULT_VISUAL_FX },
     sceneBackground: { imageUrl: null, opacity: 1 },
     characterQuality: 'hd',
     rtxModeEnabled: false,
     rtxSettings: { ...DEFAULT_RTX_SETTINGS },
     renderTier: 'lite',
     cameraStudio: { ...DEFAULT_CAMERA_STUDIO },
-    referenceCamera: { ...DEFAULT_REFERENCE_CAMERA },
+    referenceCamera: { ...DEFAULT_REFERENCE_CAMERA, compositionGuide: 'none' },
     sceneHdr: { blobUrl: null, fileName: null, intensity: 1, showBackground: false },
-    sceneComposer: { ...DEFAULT_SCENE_COMPOSER },
-    dynamicSky: { ...DEFAULT_DYNAMIC_SKY },
+    sceneComposer: { ...DEFAULT_SCENE_COMPOSER, bgMode: 'custom', bgCustomColor: '#192333' },
+    dynamicSky: { ...DEFAULT_DYNAMIC_SKY, enabled: false },
     styleGallery: { ...DEFAULT_STYLE_GALLERY },
     renderPipeline2: { ...DEFAULT_RENDER_PIPELINE_2 },
     renderPipeline3: { ...DEFAULT_RENDER_PIPELINE_3 },
     animationLibrary: initAnimationLibrary(),
     cinematic: { ...DEFAULT_CINEMATIC_ENGINE },
-    cinematicRender: { ...DEFAULT_CINEMATIC_RENDER },
+    cinematicRender: { ...DEFAULT_CINEMATIC_RENDER, renderStyle: 'classic_mmd', contactShadows: false },
     cinemaRender: { ...DEFAULT_CINEMA_RENDER },
     reflectionSystem: { ...DEFAULT_REFLECTION_SYSTEM },
-    asrp: { ...DEFAULT_ASRP },
+    asrp: { ...DEFAULT_ASRP, pipeline: 'classic' },
     vcs: { ...DEFAULT_VCS_STATE },
     ashfallCity: { ...DEFAULT_ASHFALL_CITY },
     renderPipeline4: { ...DEFAULT_RENDER_PIPELINE_4 },
@@ -301,8 +281,11 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     sceneDirector: { ...DEFAULT_SCENE_DIRECTOR },
     pathTracerLabEnabled: false,
     pathTracer: { ...DEFAULT_PATH_TRACER_SETTINGS },
-    ...(isNativeApp() ? nativeStudioStatePatch() : {}),
-  }));
+    ...(isMobileRuntime() ? nativeStudioStatePatch() : {}),
+    visualFx: { ...DEFAULT_VISUAL_FX, renderMode: 'mmd_fidelity', smaaEnabled: false, materialDetailing: false },
+
+  });
+  const [appState, setAppState] = useState<AppState>(blankScene);
 
   useSceneMusicSync(appState);
 
@@ -333,22 +316,11 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   // UI responsive styling state
   const layout = useStudioLayout();
   const adaptive = useAdaptiveStudio();
-  const [ifacePickerOpen, setIfacePickerOpen] = useState(
-    () => !isViewer && !hasChosenEditorInterface()
-  );
-  const [uiCompareOpen, setUiCompareOpen] = useState(false);
   const isMobileLayout = layout.isMobileLayout;
-  const isMobile = layout.isCompactStudio;
-  const [showLeftSidebar, setShowLeftSidebar] = useState(true);
   const [cineStudioOpen, setCineStudioOpen] = useState(false);
   const [refCamStudioOpen, setRefCamStudioOpen] = useState(false);
-  const [showTimelinePanel, setShowTimelinePanel] = useState(true);
-  const prevMobileLayoutRef = useRef(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [mobilePanelTab, setMobilePanelTab] = useState<MobilePanelTab>('scene');
   const [transformMode, setTransformMode] = useState<'translate' | 'rotate'>('rotate');
   const mobileSafeAppliedRef = useRef(false);
-  const [openTopMenuId, setOpenTopMenuId] = useState<string | null>(null);
   const maxExportDurationSec = Math.max(1, Math.floor(appState.maxFrames / MMD_FPS));
   const [exportDurationSec, setExportDurationSec] = useState(() =>
     Math.min(30, Math.max(1, Math.floor(120 / MMD_FPS)))
@@ -359,15 +331,14 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   >(null);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
 
-  // Viewport setup states (passed to TopMenu & Viewport)
+  // Viewport controls
   const [showGrid, setShowGrid] = useState(true);
-  const [showBones, setShowBones] = useState(true);
+  const [showBones, setShowBones] = useState(false);
   const [showCameraHelper, setShowCameraHelper] = useState(false);
   const [showPhysicsBodies, setShowPhysicsBodies] = useState(false);
   const [viewportFormat, setViewportFormat] = useState<ViewportFormat>(() =>
     defaultViewportFormat()
   );
-  const pre916VisualFxRef = useRef(appState.visualFx);
   const pre916QualityRef = useRef<CharacterQuality>(appState.characterQuality);
   const pre916RtxRef = useRef({
     enabled: appState.rtxModeEnabled,
@@ -390,37 +361,19 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   const setPlayingRef = useRef<(playing: boolean) => void>(() => {});
   const showResultFirstRef = useRef<() => void>(() => {});
   const applyTemplateRef = useRef<(id: string) => void>(() => {});
-  const runAutoBeautifyRef = useRef<() => void>(() => {});
   const applyAssetOptimizationsRef = useRef<
     (modelId: string, report: import('./analyzer/types').ModelAnalysisReport, fileName?: string) => void
   >(() => {});
   const assetAnalysisSigRef = useRef('');
-  const beautifyModelsCountRef = useRef(0);
   const resultFirstShownRef = useRef(false);
   const shortsFlowRef = useRef<ProductShortsFlowHandle | null>(null);
   const handleShareSceneRef = useRef<() => void | Promise<void>>(async () => {});
 
   useEffect(() => {
     if (!isViewer) return;
-    setShowLeftSidebar(false);
-    setShowTimelinePanel(false);
     setShowGrid(false);
     setShowBones(false);
   }, [isViewer]);
-
-  useEffect(() => {
-    // Phone shell only (≤768). Tablets keep docked timeline/sidebar chrome.
-    if (layout.isMobileLayout) {
-      setShowLeftSidebar(false);
-      setShowTimelinePanel(false);
-      return;
-    }
-    if (isViewer) return;
-    setShowLeftSidebar(true);
-    setShowTimelinePanel(true);
-    setMobileNavOpen(false);
-    setOpenTopMenuId(null);
-  }, [layout.isMobileLayout, isViewer]);
 
   const handleViewportFormatChange = useCallback(
     (format: ViewportFormat) => {
@@ -428,7 +381,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
       persistViewportFormat(format);
       const s = appStateRef.current;
       if (format === '9:16') {
-        pre916VisualFxRef.current = s.visualFx;
         pre916QualityRef.current = s.characterQuality;
         pre916RtxRef.current = {
           enabled: s.rtxModeEnabled,
@@ -436,19 +388,13 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
         };
         setAppState((prev) => ({
           ...prev,
-          visualFx: {
-            ...prev.visualFx,
-            ...CINEMATIC_VERTICAL_FX,
-            bloomEnabled: false,
-            dofEnabled: false,
-          },
+          // Framing must preserve the chosen style. Preview limits are applied in getEffectiveVisualFx.
           characterQuality: portraitRecommendedQuality(prev.characterQuality),
           rtxModeEnabled: false,
         }));
       } else {
         setAppState((prev) => ({
           ...prev,
-          visualFx: { ...pre916VisualFxRef.current },
           characterQuality: pre916QualityRef.current,
           rtxModeEnabled: pre916RtxRef.current.enabled,
           rtxSettings: pre916RtxRef.current.settings,
@@ -651,7 +597,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   loadProjectFileRef.current = product.handleLoadProjectFile;
   showResultFirstRef.current = product.showResultFirstBar;
   applyTemplateRef.current = (id) => void product.handleApplySceneTemplate(id);
-  runAutoBeautifyRef.current = product.runAutoBeautify;
   applyAssetOptimizationsRef.current = product.applyAssetOptimizations;
 
   const shotComposerApi = useShotComposer({
@@ -663,18 +608,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     captureCamera: () => captureCameraRef.current?.() ?? null,
     showToast: (msg, ms) => product.showToast(msg, ms ?? 2000),
   });
-
-  useEffect(() => {
-    if (isMobileLayout && !prevMobileLayoutRef.current) {
-      setShowLeftSidebar(false);
-      setShowTimelinePanel(false);
-    }
-    if (!isMobileLayout && prevMobileLayoutRef.current) {
-      setShowLeftSidebar(true);
-      setShowTimelinePanel(true);
-    }
-    prevMobileLayoutRef.current = isMobileLayout;
-  }, [isMobileLayout]);
 
   useEffect(() => {
     if (!layout.applyMobileSafeMode) {
@@ -1380,18 +1313,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     videoRecorder.progress.message,
   ]);
 
-  useEffect(() => {
-    if (!smartStudio.state.hideEditorChrome) return;
-    setShowLeftSidebar(false);
-    setShowTimelinePanel(false);
-  }, [smartStudio.state.hideEditorChrome]);
-
-  useEffect(() => {
-    if (!oneClickCreator.state.active) return;
-    setShowLeftSidebar(false);
-    setShowTimelinePanel(false);
-  }, [oneClickCreator.state.active]);
-
   const vmdAttachTargetModelId = useMemo(
     () => resolveVmdAttachTargetModelId(appState.selectedObjectId, appState.models),
     [appState.selectedObjectId, appState.models]
@@ -1435,7 +1356,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
             window.alert('Duplicate model detected. Physics may be unstable.');
           }
 
-          const spawn = getSpawnPositionForImport([...prev.models, ...added], items, i);
+          const spawn = getSpawnPositionForImport(prev.models, items, i);
           const newId = `model_${Date.now()}_${i}`;
           const hasVmd = (data.vmdBlobUrls?.length ?? 0) > 0;
           const modelHasCameraVmd = data.hasCameraVmd ?? false;
@@ -1640,6 +1561,14 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   );
 
   const handleAttachVmd = useCallback((modelId: string, vmd: ProcessedVmdFiles) => {
+    if (!vmd.vmdBlobUrls.length && vmd.cameraVmdBlobUrl) {
+      // A camera-only file is an explicit selection. Keep orbit control until
+      // the user switches to MMD mode, so a drop cannot hijack the current view.
+      setAppState(prev => ({ ...prev, isPlaying: false, hasCameraVmd: true,
+        cameraVmdBlobUrl: vmd.cameraVmdBlobUrl, cameraVmdFileName: vmd.cameraVmdFileName }));
+      product.showToast('Camera VMD · Camera → MMD', 3500);
+      return;
+    }
     if (!vmd.vmdBlobUrls.length) {
       product.showToast('No .vmd motion found in the import', 3000);
       return;
@@ -1689,16 +1618,8 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
       };
     });
 
-    window.setTimeout(() => {
-      try {
-        modelApiRef.current?.restartPhysics();
-      } catch {
-        /* ignore */
-      }
-      // Stay paused at frame 0 (T-pose until Play) — do not auto-start VMD.
-      setPlayheadFrame(0);
-      setAppState((prev) => ({ ...prev, isPlaying: false, currentFrame: 0 }));
-    }, 450);
+    // The VMD installer resets its own helper. A delayed global restart here
+    // used to stop newly started playback or reset a different character.
   }, [setAppState, product.showToast]);
 
   const handlePatchAnimationLibrary = useCallback((next: AnimationLibraryState) => {
@@ -1980,7 +1901,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
 
         setActiveDemoId(demoId);
         setShowDemoGallery(false);
-        if (isMobileLayout) setShowLeftSidebar(false);
       } finally {
         setDemoLoadingId(null);
       }
@@ -2019,19 +1939,11 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   );
 
   useEffect(() => {
-    if (isViewer || appState.models.length === 0) return;
-    if (beautifyModelsCountRef.current === appState.models.length) return;
-    beautifyModelsCountRef.current = appState.models.length;
-    const timer = window.setTimeout(() => runAutoBeautifyRef.current(), 150);
-    return () => window.clearTimeout(timer);
-  }, [appState.models.length, isViewer]);
-
-  useEffect(() => {
     if (isViewer || !modelAnalysisSig) return;
     if (modelAnalysisSig === assetAnalysisSigRef.current) return;
     assetAnalysisSigRef.current = modelAnalysisSig;
     for (const m of appStateRef.current.models) {
-      if (m.modelAnalysis) {
+      if (m.modelAnalysis && m.type !== 'custom') {
         applyAssetOptimizationsRef.current(m.id, m.modelAnalysis, m.modelFileName);
       }
     }
@@ -2056,12 +1968,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
       return;
     }
 
-    if (!shouldAutoLoadDemo(isViewer)) return;
-
-    demoBootRef.current = true;
-    markResultFirstDone();
-    dismissOnboardingRef.current();
-    void loadDemoSceneRef.current(FEATURED_DEMO_ID).then(() => setPlayingRef.current(true));
+    // Only explicit demo URLs launch a demo. A normal session starts empty.
   }, [isViewer, initialProject]);
 
   useEffect(() => {
@@ -2072,7 +1979,10 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     }
   }, [appState.models.length, appState.isPlaying, isViewer]);
 
+  const previousClip = useRef<{id: string; frames: number} | null>(null);
   const handleModelAnimationLoaded = (modelId: string, frameCount: number) => {
+    const before = previousClip.current;
+    previousClip.current = {id: modelId, frames: Math.max(10, frameCount)};
     setPlayheadFrame(0);
     setAppState((prev) => {
       const model = prev.models.find((m) => m.id === modelId);
@@ -2088,6 +1998,12 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
       if (!vmdMotion && !embeddedMotion) return prev;
 
       const maxFrames = Math.max(10, frameCount);
+      // A replacement motion owns the end only if the timeline still follows
+      // the previous clip and has no other character or authored tracks.
+      const follow = vmdMotion && prev.models.length === 1 && before?.id === modelId &&
+        before.frames === prev.maxFrames && !model.keyframes.length && !prev.cameraKeyframes.length &&
+        !model.animLayers?.some(layer => layer.keyframes.length) && !prev.hasCameraVmd &&
+        !prev.sceneDirector?.music?.enabled;
 
       return {
         ...prev,
@@ -2096,7 +2012,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
             ? { ...m, hasEmbeddedAnimation: embeddedMotion ? true : m.hasEmbeddedAnimation }
             : m
         ),
-        maxFrames: Math.max(prev.maxFrames, maxFrames),
+        maxFrames: follow ? maxFrames : Math.max(prev.maxFrames, maxFrames),
         currentFrame: 0,
         // Never auto-play on load / remount — user presses Play.
         isPlaying: false,
@@ -2130,23 +2046,42 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     });
   };
 
-  // Clear scene back to empty voids
-  const handleClearScene = () => {
-    setAppState(prev => {
-      prev.models.forEach((m) => {
-        revokeBlobUrl(m.blobUrl);
-        for (const url of m.vmdBlobUrls ?? []) revokeBlobUrl(url);
-        if (m.fileMap) revokeFileMapUrls(m.fileMap);
-      });
-      return {
-        ...prev,
-        models: [],
-        selectedObjectId: null,
-        selectedBoneId: null,
-        objects: prev.objects.filter(obj => obj.type !== 'model')
-      };
+  const handleFrameView = (view: PreviewView) => {
+    const current = appStateRef.current;
+    if (current.cameraMode !== 'free' || current.cameraStudio.directPlacement || current.cameraStudio.liveOrbit) {
+      setAppState(prev => ({
+        ...prev, cameraMode: 'free', timelineActiveTrack: prev.timelineActiveTrack === 'camera' ? null : prev.timelineActiveTrack,
+        cameraStudio: { ...prev.cameraStudio, manualCameraLock: false, directPlacement: false, liveOrbit: false, autoFocus: false, orbitPreset: 'manual' },
+      }));
+    }
+    requestAnimationFrame(() => {
+      const api = modelApiRef.current;
+      const canvas = glCanvasRef.current;
+      const aspect = canvas?.clientHeight ? canvas.clientWidth / canvas.clientHeight : 1;
+      const obj = api?.getMesh() ?? api?.getRootMarker() ?? null;
+      flyToCameraRef.current?.(previewFrame(obj, aspect, view));
+      invalidateSceneRef.current?.();
     });
+  };
+  const handleClearScene = () => {
+    const prev = appStateRef.current;
+    revokeAllModelBlobs();
+    for (const url of [prev.sceneHdr?.blobUrl, prev.sceneBackground?.imageUrl, prev.cameraVmdBlobUrl,
+        prev.visualFx.customLutUrl, prev.cameraStudio.backgroundImageUrl]) revokeBlobUrl(url);
+    setPlayheadFrame(0);
+    // Preserve the selected performance tier without turning on bloom or
+    // re-creating the previous compositing stack on an empty scene.
+    const { characterQuality, physicsMode, rtxModeEnabled } =
+      qualityModeToPatch(product.qualityMode, isViewer);
+    setAppState({ ...blankScene(), animationLibrary: prev.animationLibrary,
+      characterQuality, physicsMode, rtxModeEnabled });
     setActiveDemoId(null);
+    setDemoHint(false);
+    setShowGrid(true);
+    setShowBones(false);
+    setShowPhysicsBodies(false);
+    setShowCameraHelper(false);
+    handleFrameView('home');
   };
   clearSceneRef.current = handleClearScene;
 
@@ -2448,7 +2383,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   const handleApplyEnvironment = useCallback(
     (args: {
       dynamicSky: DynamicSkyState;
-      sceneComposer: Partial<SceneComposerState> & {
+      sceneComposer: Partial<Omit<SceneComposerState, 'lights'>> & {
         lights?: Partial<SceneComposerState['lights']>;
       };
       visualFx: Partial<import('./types').VisualFxSettings>;
@@ -2503,6 +2438,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   const handleRenameModel = useCallback((id: string, name: string) => {
     setAppState((prev) => ({
       ...prev,
+      objects: prev.objects.map(o => o.id === id ? { ...o, name } : o),
       models: prev.models.map((m) => (m.id === id ? { ...m, name } : m)),
     }));
   }, []);
@@ -2752,94 +2688,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     });
   };
 
-  const studioSidebar = (opts: {
-    mobile: boolean;
-    embedded?: boolean;
-    proMobileSheet?: boolean;
-    tab?: MobilePanelTab;
-  }) => (
-    <Sidebar
-      beginnerMode={isBeginnerMode(product.uiMode)}
-      isMobile={opts.mobile}
-      embedded={opts.embedded}
-      proMobileSheet={opts.proMobileSheet}
-      mobileTab={opts.tab ?? mobilePanelTab}
-      onClose={() => setShowLeftSidebar(false)}
-      onMobileTabChange={setMobilePanelTab}
-      onSetCameraMode={setCameraMode}
-      onToggleManualCameraLock={() => product.toggleManualCameraLock()}
-      onEnterDirectCameraMode={handleEnterDirectCameraMode}
-      onOpenCineStudio={() => setCineStudioOpen(true)}
-      onOpenReferenceCameraStudio={() => {
-        setRefCamStudioOpen(true);
-        setAppState((prev) => ({
-          ...prev,
-          referenceCamera: {
-            ...(prev.referenceCamera ?? DEFAULT_REFERENCE_CAMERA),
-            studioOpen: true,
-          },
-        }));
-      }}
-      appState={appState}
-      sceneGraph={product.sceneGraph}
-      lockedObjectIds={product.lockedObjectIds}
-      onSceneGraphToggleVisibility={product.handleSceneGraphToggleVisibility}
-      onSceneGraphToggleLock={product.handleSceneGraphToggleLock}
-      onSceneGraphCreateGroup={product.handleSceneGraphCreateGroup}
-      onSelectModel={(id) => {
-        if (!id || product.lockedObjectIds.has(id)) return;
-        setAppState((prev) => ({ ...prev, selectedObjectId: id }));
-      }}
-      onSelectBone={(id) => setAppState((prev) => ({ ...prev, selectedBoneId: id }))}
-      onToggleVisibility={handleToggleVisibility}
-      onDeleteModel={handleDeleteModel}
-      onModifyMorphs={handleModifyMorphs}
-      onModifyBone={handleModifyBone}
-      onModifyModelPosition={handleModifyModelPosition}
-      onRegisterKeyframe={handleRegisterKeyframe}
-      onLoadModel={handleLoadModel}
-      onLoadCustomModel={requestLoadCustomModel}
-      attachVmdTargetModelId={vmdAttachTargetModelId}
-      onAttachVmd={handleAttachVmd}
-      onInstallStylePack={visualStyles.installImport}
-      setPhysicsMode={(mode) => setAppState((prev) => ({ ...prev, physicsMode: mode }))}
-      onSetVmdPlaybackEnabled={handleSetVmdPlaybackEnabled}
-      onPatchMmdLite={handlePatchMmdLite}
-      highlightMaterial={highlightMaterial}
-      onSelectMaterial={setHighlightMaterial}
-      onSelectPmxBone={editor.handleSelectPmxBone}
-      collabConnected={collab.connected}
-      collabRoom={collab.roomId}
-      collabPeers={collab.peers}
-      collabStatus={collab.status}
-      onCollabJoin={collab.join}
-      onCollabLeave={collab.leave}
-      onApplyKeyframes={handleApplyKeyframes}
-      onUpdateAnimLayers={handleUpdateAnimLayers}
-      onToggleGroupSolo={handleToggleGroupSolo}
-      onToggleGroupMute={handleToggleGroupMute}
-      maxFrames={appState.maxFrames}
-      onApplyPose={handleApplyPose}
-      onCapturePose={handleCapturePose}
-      onClearPoseHold={handleClearPoseHold}
-      onReanalyzeModel={handleReanalyzeModel}
-      analyzingModel={analyzingModel}
-      onLoadDemo={(id) => void handleLoadDemoScene(id)}
-      demoLoadingId={demoLoadingId}
-      activeDemoId={activeDemoId}
-      onOpenDemoGallery={() => setShowDemoGallery(true)}
-      onSetVisualFx={setVisualFx}
-      onPatchSceneComposer={handlePatchSceneComposer}
-      onReplaceSceneComposer={handleReplaceSceneComposer}
-      onPatchSceneBackground={handlePatchSceneBackground}
-      onImportBackgroundModel={handleImportBackgroundModel}
-      getViewportCanvas={() => glCanvasRef.current}
-      captureViewportFrame={() => captureFrameRef.current?.() ?? null}
-      invalidateViewport={() => invalidateSceneRef.current?.()}
-    />
-  );
-
-  const proFxPanel = (
+  const studioFxPanel = (
     <FxSettingsPanel
       visualFx={appState.visualFx}
       mmdLite={appState.mmdLite}
@@ -2910,20 +2759,14 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
     />
   );
 
-  const proSceneTitle =
-    appState.models.find((m) => m.id === appState.selectedObjectId)?.name ??
-    appState.models[0]?.name ??
-    (activeDemoId ? 'Demo scene' : 'AnimaStage Lite');
-
-  const studio3Panels = useMemo(
+  const studioPanels = useMemo(
     () =>
-      createStudio3Panels({
+      createStudioPanels({
         appState,
         sceneGraph: product.sceneGraph,
         lockedObjectIds: product.lockedObjectIds,
         highlightMaterial,
         analyzingModel,
-        beginnerMode: isBeginnerMode(product.uiMode),
         qualityMode: product.qualityMode,
         onQualityModeChange: product.handleQualityModeChange,
         showGrid,
@@ -2939,7 +2782,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
         collabRoom: collab.roomId,
         collabPeers: collab.peers,
         collabStatus: collab.status,
-        fxPanel: proFxPanel,
+        fxPanel: studioFxPanel,
         pmxMaterials:
           appState.models.find((m) => m.id === appState.selectedObjectId)?.pmxMaterials ??
           appState.models[0]?.pmxMaterials ??
@@ -3088,12 +2931,11 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
         onPatchCinemaRender: handlePatchCinemaRender,
         onApplyAsrpVisualStyle: handleApplyAsrpVisualStyle,
         onAutoCinematicDirector: handleAutoCinematicDirector,
-      } satisfies Studio3PanelSources),
+      } satisfies StudioPanelSources),
     [
       appState,
       product.sceneGraph,
       product.lockedObjectIds,
-      product.uiMode,
       product.qualityMode,
       product.handleQualityModeChange,
       product.handleSceneGraphToggleVisibility,
@@ -3114,7 +2956,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
       collab.status,
       collab.join,
       collab.leave,
-      proFxPanel,
+      studioFxPanel,
       visualStyles.installImport,
       smartStudio.enter,
       oneClickCreator.enter,
@@ -3161,7 +3003,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   const editorTimelineShell = (
     <EditorTimelineShell
       embeddedInSheet={layout.isMobileLayout}
-      fillHost={product.editorInterface === 'ui3'}
+      fillHost
       appState={appState}
       setCurrentFrame={handleSetCurrentFrame}
       setMaxFrames={handleSetMaxFrames}
@@ -3187,6 +3029,16 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
   const viewportColumn = (
     <div className="studio-viewport-column flex-1 flex flex-col overflow-hidden relative min-h-0 min-w-0">
       <Viewport
+        unified={!isViewer}
+        onInstallStylePack={visualStyles.installImport}
+        onImportNotice={(id, message, failed) => {
+          const model = appStateRef.current.models.find(m => m.id === id);
+          if (!model) return;
+          if (failed) handleDeleteModel(id);
+          const reason = /offset|bounds of the DataView|invalid typed array/i.test(message)
+            ? 'Incomplete or damaged model data' : message;
+          product.showToast(model.name + ' — ' + reason, 5000);
+        }}
         appState={appState}
         mmdLite={appState.mmdLite}
         viewportFormat={viewportFormat}
@@ -3207,7 +3059,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
         onBoneTransform={handleBoneTransform}
         onModelMove={handleModelMove}
         onModelRotate={handleModelRotate}
-        onLoadCustomModel={isViewer ? undefined : requestLoadCustomModel}
+        
         onAttachVmd={isViewer ? undefined : handleAttachVmd}
         attachVmdTargetModelId={vmdAttachTargetModelId}
         onModelAnimationLoaded={handleModelAnimationLoaded}
@@ -3333,7 +3185,14 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
           invalidateSceneRef.current = fn;
         }}
         highlightMaterialName={highlightMaterial}
-        onPmxMetadataLoaded={editor.handlePmxMetadata}
+        onPmxMetadataLoaded={(id, info, mesh) => {
+          editor.handlePmxMetadata(id, info, mesh);
+          const state = appStateRef.current;
+          if (!isViewer && state.selectedObjectId === id && state.cameraMode === 'free' &&
+              state.models.some(m => m.id === id && m.type === 'custom') && !state.isPlaying) {
+            handleFrameView('front');
+          }
+        }}
         onApisReportUpdate={editor.handleApisReportUpdate}
         onTryDemo={
           isViewer
@@ -3352,18 +3211,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
               }
         }
       />
-      {!isViewer && !layout.isMobileLayout && !smartStudio.state.active ? (
-        <ResultFirstBar
-          visible={product.showResultFirst && appState.models.length > 0}
-          onEdit={() => {
-            product.dismissResultFirst();
-            product.handleUiModeChange('pro');
-            setShowLeftSidebar(true);
-          }}
-          onGenerateShort={product.openShortsSetup}
-          onDismiss={product.dismissResultFirst}
-        />
-      ) : null}
       {!isViewer && (
         <OneClickCreatorWizard
           api={oneClickCreator}
@@ -3456,6 +3303,9 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
             : undefined
         }
         onCancel={() => {
+          for (const item of [pendingModelImport].flat()) {
+            if (item) revokeFileMapUrls(item.fileMap);
+          }
           setImportDialogOpen(false);
           setPendingModelImport(null);
         }}
@@ -3466,37 +3316,13 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
           if (payload) handleLoadCustomModel(payload, settings);
         }}
       />
-      {!layout.isMobileLayout &&
-        !isViewer &&
-        !smartStudio.state.active &&
-        product.editorInterface !== 'ui3' &&
-        shouldShowTimeline(product.uiMode, showTimelinePanel) &&
-        editorTimelineShell}
-      {!layout.isMobileLayout &&
-        !isViewer &&
-        !smartStudio.state.active &&
-        !oneClickCreator.state.active &&
-        product.editorInterface !== 'ui3' && (
-        <button
-          type="button"
-          onClick={() => setShowTimelinePanel(!showTimelinePanel)}
-          className="absolute bottom-4 right-4 bg-[#1a1d24] border border-[#2c3240] py-1.5 px-3 text-xs font-bold text-zinc-300 hover:text-[#39c5bb] hover:border-[#39c5bb]/40 active:bg-[#121418] z-20 flex items-center gap-1.5 transition-all shadow-md cursor-pointer"
-        >
-          <Video className="w-3.5 h-3.5" />
-          {showTimelinePanel ? 'Hide Timeline' : 'Show Timeline'}
-        </button>
-      )}
     </div>
   );
 
   return (
     <div
       className={`app-shell studio-adaptive-root studio-safe-area w-screen font-sans cursor-default text-[var(--color-text-main)] ${
-        layout.isMobileLayout
-          ? product.editorInterface === 'ui3'
-            ? 'studio-mobile-column'
-            : 'studio-mobile-column studio-pro-mobile'
-          : ''
+        layout.isMobileLayout ? 'studio-mobile-column' : ''
       } ${layout.isMobileLandscape ? 'studio-mobile-landscape' : ''}`}
       style={{ background: 'var(--color-bg)' }}
       id="mmd-workspace-main"
@@ -3506,7 +3332,7 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
       <input
         ref={projectFileInputRef}
         type="file"
-        accept=".animastage,.json,application/json"
+        accept={isNativeApp() ? undefined : '.animastage,.json,application/json'}
         className="hidden"
         onChange={onProjectFileSelected}
       />
@@ -3514,12 +3340,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
         <div className="fixed top-3 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-lg bg-zinc-900/95 border border-cyan-500/30 text-xs font-semibold text-cyan-100 shadow-lg pointer-events-none">
           {product.toast}
         </div>
-      )}
-      {!isViewer && isBeginnerMode(product.uiMode) && !layout.isMobileLayout && (
-        <TemplatePicker
-          beginnerMode
-          onApplyTemplate={(id) => applyTemplateRef.current(id)}
-        />
       )}
       {!isViewer && demoHint && (
         <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 sm:px-4 py-2 bg-cyan-950/90 border-b border-cyan-500/30 text-xs sm:text-sm text-cyan-100/90 z-50">
@@ -3546,30 +3366,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
           </div>
         </div>
       )}
-      {!isViewer && !layout.isMobileLayout && product.editorInterface !== 'ui3' && (
-        <StudioFlowBar
-          compact={false}
-          uiMode={product.uiMode}
-          onUiModeChange={product.handleUiModeChange}
-          editorInterface={product.editorInterface}
-          onEditorInterfaceChange={product.handleEditorInterfaceChange}
-          onOpenUiComparison={() => setUiCompareOpen(true)}
-          onSaveProject={product.handleSaveProject}
-          onLoadProject={product.handleLoadProject}
-          onLoadProjectFile={() => projectFileInputRef.current?.click()}
-          onShareScene={() => void product.handleShareScene()}
-          onCreateShort={product.openShortsSetup}
-          onTryDemo={() => {
-            product.dismissOnboarding();
-            void handleLoadDemoScene(FEATURED_DEMO_ID);
-          }}
-          onExportMp4={handleRenderMp4}
-          hasSavedProject={product.hasSaved}
-          qualityMode={product.qualityMode}
-          onQualityModeChange={product.handleQualityModeChange}
-          shareBusy={product.shareBusy}
-        />
-      )}
       {!isViewer && (
       <DemoGalleryOverlay
         open={showDemoGallery}
@@ -3579,128 +3375,6 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
         activeDemoId={activeDemoId}
       />
       )}
-      {!isViewer &&
-        !isBeginnerMode(product.uiMode) &&
-        !layout.isMobileLayout &&
-        product.editorInterface !== 'ui3' && (
-      <TopMenu 
-        physicsMode={appState.physicsMode}
-        setPhysicsMode={(mode) => setAppState(prev => ({ ...prev, physicsMode: mode }))}
-        onLoadModel={handleLoadModel}
-        onClearScene={handleClearScene}
-        showGrid={showGrid}
-        setShowGrid={setShowGrid}
-        showBones={showBones}
-        setShowBones={setShowBones}
-        showCameraHelper={showCameraHelper}
-        setShowCameraHelper={setShowCameraHelper}
-        showPhysicsBodies={showPhysicsBodies}
-        setShowPhysicsBodies={setShowPhysicsBodies}
-        onAddSampleKeyframes={handleAddSampleKeyframes}
-        onApplyTemplate={handleApplyTemplate}
-        visualFx={appState.visualFx}
-        onSetVisualFx={setVisualFx}
-        rtxModeEnabled={appState.rtxModeEnabled}
-        onSetRtxModeEnabled={(rtxModeEnabled) =>
-          setAppState((s) => ({ ...s, rtxModeEnabled }))
-        }
-        characterQuality={appState.characterQuality}
-        onCharacterQualityChange={(characterQuality) =>
-          setAppState((s) => ({ ...s, characterQuality }))
-        }
-        rtxSettings={appState.rtxSettings}
-        onPatchRtxSettings={handlePatchRtxSettings}
-        mmdLite={appState.mmdLite}
-        onPatchMmdLite={handlePatchMmdLite}
-        pathTracerLabEnabled={appState.pathTracerLabEnabled}
-        pathTracer={appState.pathTracer ?? DEFAULT_PATH_TRACER_SETTINGS}
-        onSetPathTracerLabEnabled={handleSetPathTracerLabEnabled}
-        onPatchPathTracer={handlePatchPathTracer}
-        captureCamera={() => captureCameraRef.current?.() ?? null}
-        onFlyToBookmark={(snapshot) => {
-          setCameraMode('free');
-          flyToCameraRef.current?.(snapshot);
-        }}
-        onRestartPhysics={() => modelApiRef.current?.restartPhysics()}
-      onFixPhysics={handleFixPhysics}
-        videoRecordBusy={videoRecorder.busy}
-        videoRecordMode={videoRecorder.mode}
-        exportDurationSec={exportDurationSec}
-        maxExportDurationSec={maxExportDurationSec}
-        onExportDurationSecChange={setExportDurationSec}
-        onRenderMp4={handleRenderMp4}
-        onCinemaRender={handleCinemaRender}
-        onLiveRecord={handleLiveRecord}
-        videoMetadata={smartVideoMetadata.metadata}
-        showVideoInformation={smartVideoMetadata.visible}
-        onRegenerateMetadata={smartVideoMetadata.regenerate}
-        onMetadataLocaleChange={smartVideoMetadata.setLocale}
-        onMetadataPlatformChange={smartVideoMetadata.setPlatform}
-        onMetadataTitleSelect={smartVideoMetadata.selectTitle}
-        onMetadataCopyFeedback={(msg) => product.showToast(msg, 2000)}
-        onOpenSmartStudio={() => {
-          setOpenTopMenuId(null);
-          setSmartStudioPickerOpen(true);
-        }}
-        onEnterSmartStudioMode={(mode) => {
-          setOpenTopMenuId(null);
-          void smartStudio.enter(mode);
-        }}
-        onOpenCineStudio={() => {
-          setOpenTopMenuId(null);
-          setCineStudioOpen(true);
-        }}
-        onOpenReferenceCameraStudio={() => {
-          setOpenTopMenuId(null);
-          setRefCamStudioOpen(true);
-          setAppState((prev) => ({
-            ...prev,
-            referenceCamera: {
-              ...(prev.referenceCamera ?? DEFAULT_REFERENCE_CAMERA),
-              studioOpen: true,
-            },
-          }));
-        }}
-        vcs={vcs}
-        appState={appState}
-        onPatchSceneComposer={handlePatchSceneComposer}
-        onReplaceSceneComposer={handleReplaceSceneComposer}
-        visualStyles={visualStyles}
-        onExportVmd={editor.handleExportVmd}
-        onNewClip={editor.handleNewClip}
-        onUndo={editor.handleUndo}
-        onRedo={editor.handleRedo}
-        onSimplifyTrack={editor.handleSimplifyTrack}
-        onClearTrack={editor.handleClearTrack}
-        onTimeStretch125={() => editor.handleTimeStretch(1.25)}
-        onTimeStretch080={() => editor.handleTimeStretch(0.8)}
-        viewportFormat={viewportFormat}
-        selectedModelHasVmd={Boolean(
-          appState.models.find((m) => m.id === appState.selectedObjectId)?.hasVmdAnimation
-        )}
-        vmdPlaybackEnabled={
-          appState.models.find((m) => m.id === appState.selectedObjectId)?.vmdPlaybackEnabled !== false
-        }
-        onToggleVmdPlayback={() => {
-          const id = appState.selectedObjectId;
-          if (!id) return;
-          const model = appState.models.find((m) => m.id === id);
-          if (!model?.hasVmdAnimation) return;
-          const currentlyOn = model.vmdPlaybackEnabled !== false;
-          handleSetVmdPlaybackEnabled(id, !currentlyOn);
-        }}
-        isMobile={isMobileLayout}
-        mobileNavOpen={mobileNavOpen}
-        onMobileNavOpenChange={setMobileNavOpen}
-        openMenuId={openTopMenuId}
-        onOpenMenuIdChange={setOpenTopMenuId}
-        onTryDemo={() => {
-          product.dismissOnboarding();
-          void handleLoadDemoScene(FEATURED_DEMO_ID);
-        }}
-      />
-      )}
-
       {isViewer && initialProject && (
         <div className="shrink-0 flex items-center justify-between px-4 py-2 bg-[#0a0b0e] border-b border-zinc-800/80">
           <div>
@@ -3717,339 +3391,76 @@ export default function App({ mode = 'editor', initialProject = null }: AppProps
         </div>
       )}
 
-      {/* 2. Middle — UI 3.0 (all sizes) · Pro Mobile (UI 1.0 ≤768) · Desktop classic */}
       <div className="app-shell__main relative">
-        {!isViewer && layout.isMobileLayout && product.editorInterface !== 'ui3' ? (
-          <ProMobileShell
-            sceneTitle={proSceneTitle}
-            viewport={viewportColumn}
-            hasModel={appState.models.length > 0}
-            isPlaying={Boolean(appState.isPlaying)}
-            manualOrbit={
-              appState.cameraMode === 'free' || Boolean(appState.cameraStudio.manualCameraLock)
-            }
-            onTogglePlay={() => handleSetIsPlaying(!appState.isPlaying)}
-            onToggleOrbit={() => {
-              if (appState.cameraMode === 'mmd') {
-                product.toggleManualCameraLock();
-              } else {
-                setCameraMode('mmd');
-              }
-            }}
-            onResetView={() => {
+        {!isViewer ? (
+          <UnifiedStudio
+            state={appState} viewport={viewportColumn} timeline={editorTimelineShell} panels={studioPanels}
+            format={viewportFormat} quality={product.qualityMode} grid={showGrid} bones={showBones}
+            onGrid={() => setShowGrid(v => !v)} onBones={() => setShowBones(v => !v)}
+            busy={!!demoLoadingId || videoRecorder.isRecording}
+            onFrame={handleFrameView} onNew={handleClearScene}
+            onReview={review => setAppState(prev => ({ ...prev, review }))}
+            onCapture={() => captureCameraRef.current?.() ?? null}
+            onRecall={snapshot => {
               setCameraMode('free');
-              flyToCameraRef.current?.({
-                position: [0, 14, 28],
-                rotation: [0, 0, 0],
-                fov: 45,
-                target: appState.cameraOrbitAnchor ?? [0, 10, 0],
-              });
+              requestAnimationFrame(() => flyToCameraRef.current?.(snapshot));
             }}
-            onShare={() => void product.handleShareScene()}
-            onExport={() =>
-              product.showToast(
-                'Export: open the FX tab at the bottom → set length → MP4 HQ or Live. On Android, Live is more reliable.',
-                5500
-              )
-            }
-            shareBusy={product.shareBusy}
-            onTryDemo={() => {
-              product.dismissOnboarding();
-              void handleLoadDemoScene(FEATURED_DEMO_ID);
-            }}
-            onSave={product.handleSaveProject}
-            onOpenProject={() => projectFileInputRef.current?.click()}
-            onClearScene={handleClearScene}
-            mobilePanelTab={mobilePanelTab}
-            onMobilePanelTabChange={setMobilePanelTab}
-            optimizedHint={layout.applyMobileSafeMode}
-            uiMode={product.uiMode}
-            onUiModeChange={product.handleUiModeChange}
-            editorInterface={product.editorInterface}
-            onEditorInterfaceChange={product.handleEditorInterfaceChange}
-            qualityMode={product.qualityMode}
-            onQualityModeChange={product.handleQualityModeChange}
-            onApplyTemplate={(id) => applyTemplateRef.current(id)}
-            timeline={editorTimelineShell}
-            selectedObjectId={appState.selectedObjectId}
-            selectedBoneId={appState.selectedBoneId}
-            highlightMaterial={highlightMaterial}
-            cameraMode={appState.cameraMode}
-            cameraDirectPlacement={appState.cameraStudio.directPlacement !== false}
-            models={appState.models.map((m) => ({
-              id: m.id,
-              name: m.name,
-              assetKind: m.assetKind,
+            onRename={handleRenameModel}
+            onVmd={product.setModelActiveVmdIndex} onVmdEnabled={handleSetVmdPlaybackEnabled}
+            locked={product.lockedObjectIds.has(appState.selectedObjectId ?? '')}
+            onTransform={(id, patch) => setAppState(prev => ({ ...prev,
+              models: prev.models.map(m => m.id === id ? { ...m, ...patch } : m),
             }))}
-            transformMode={transformMode}
-            onTransformModeChange={setTransformMode}
-            onUndo={editor.handleUndo}
-            onRedo={editor.handleRedo}
-            onSetCameraMode={setCameraMode}
-            onEnterDirectCameraMode={handleEnterDirectCameraMode}
-            viewportFormat={viewportFormat}
-            onViewportFormatChange={handleViewportFormatChange}
-            renderWorkspaceTool={(tool) => {
-              const panelKey = workspaceToStudioPanel(tool);
-              if (panelKey === 'timeline') {
-                return editorTimelineShell;
-              }
-              if (panelKey && studio3Panels[panelKey]) {
-                return (
-                  <div className="px-1 pb-4 min-h-0 am-sheet-scroll">
-                    {studio3Panels[panelKey]}
-                  </div>
-                );
-              }
-              if (tool === 'fx') {
-                return <div className="px-1 pb-4 am-sheet-scroll">{proFxPanel}</div>;
-              }
-              const tab =
-                tool === 'assets' || tool === 'scene' || tool === 'photo'
-                  ? 'scene'
-                  : tool === 'camera'
-                    ? 'camera'
-                    : tool === 'timeline' ||
-                        tool === 'animation' ||
-                        tool === 'inspector' ||
-                        tool === 'mocap'
-                      ? 'control'
-                      : 'fx';
-              return studioSidebar({
-                mobile: true,
-                embedded: true,
-                proMobileSheet: true,
-                tab,
-              });
+            onSolo={id => setAppState(prev => {
+              const update = <T extends { id: string; visible: boolean }>(m: T) =>
+                product.lockedObjectIds.has(m.id) ? m : { ...m, visible: id === null || m.id === id };
+              return { ...prev, models: prev.models.map(update),
+                objects: prev.objects.map(o => o.type === 'model' ? update(o) : o) };
+            })}
+            onSelect={id => {
+              if (product.lockedObjectIds.has(id)) return;
+              setAppState(prev => ({ ...prev, selectedObjectId: id, selectedBoneId: null }));
             }}
-            renderPanel={(tab: ProMobileTab) =>
-              tab === 'fx' ? (
-                <div className="px-1 pb-4">{proFxPanel}</div>
-              ) : (
-                studioSidebar({
-                  mobile: true,
-                  embedded: true,
-                  proMobileSheet: true,
-                  tab,
-                })
-              )
-            }
-          />
-        ) : !isViewer && product.editorInterface === 'ui3' ? (
-          <StudioUi3Shell
-            sceneTitle={proSceneTitle}
-            panels={studio3Panels}
-            viewport={viewportColumn}
-            timeline={editorTimelineShell}
-            isPlaying={appState.isPlaying}
-            onTogglePlay={() => handleSetIsPlaying(!appState.isPlaying)}
-            selectedObjectId={appState.selectedObjectId}
-            selectedBoneId={appState.selectedBoneId}
-            highlightMaterial={highlightMaterial}
-            cameraMode={appState.cameraMode}
-            cameraDirectPlacement={appState.cameraStudio.directPlacement !== false}
-            models={appState.models.map((m) => ({
-              id: m.id,
-              name: m.name,
-              assetKind: m.assetKind,
-            }))}
-            transformMode={transformMode}
-            onTransformModeChange={setTransformMode}
-            onUndo={editor.handleUndo}
-            onRedo={editor.handleRedo}
-            onSetCameraMode={setCameraMode}
-            onEnterDirectCameraMode={handleEnterDirectCameraMode}
-            viewportFormat={viewportFormat}
-            onViewportFormatChange={handleViewportFormatChange}
-            menubar={
-              !isBeginnerMode(product.uiMode) ? (
-                <TopMenu
-                  physicsMode={appState.physicsMode}
-                  setPhysicsMode={(mode) => setAppState((prev) => ({ ...prev, physicsMode: mode }))}
-                  onLoadModel={handleLoadModel}
-                  onClearScene={handleClearScene}
-                  showGrid={showGrid}
-                  setShowGrid={setShowGrid}
-                  showBones={showBones}
-                  setShowBones={setShowBones}
-                  showCameraHelper={showCameraHelper}
-                  setShowCameraHelper={setShowCameraHelper}
-                  showPhysicsBodies={showPhysicsBodies}
-                  setShowPhysicsBodies={setShowPhysicsBodies}
-                  onAddSampleKeyframes={handleAddSampleKeyframes}
-                  onApplyTemplate={handleApplyTemplate}
-                  visualFx={appState.visualFx}
-                  onSetVisualFx={setVisualFx}
-                  rtxModeEnabled={appState.rtxModeEnabled}
-                  onSetRtxModeEnabled={(rtxModeEnabled) =>
-                    setAppState((s) => ({ ...s, rtxModeEnabled }))
-                  }
-                  characterQuality={appState.characterQuality}
-                  onCharacterQualityChange={(characterQuality) =>
-                    setAppState((s) => ({ ...s, characterQuality }))
-                  }
-                  rtxSettings={appState.rtxSettings}
-                  onPatchRtxSettings={handlePatchRtxSettings}
-                  mmdLite={appState.mmdLite}
-                  onPatchMmdLite={handlePatchMmdLite}
-                  captureCamera={() => captureCameraRef.current?.() ?? null}
-                  onFlyToBookmark={(snapshot) => {
-                    setCameraMode('free');
-                    flyToCameraRef.current?.(snapshot);
-                  }}
-                  onRestartPhysics={() => modelApiRef.current?.restartPhysics()}
-                  onFixPhysics={handleFixPhysics}
-                  videoRecordBusy={videoRecorder.busy}
-                  videoRecordMode={videoRecorder.mode}
-                  exportDurationSec={exportDurationSec}
-                  maxExportDurationSec={maxExportDurationSec}
-                  onExportDurationSecChange={setExportDurationSec}
-                  onRenderMp4={handleRenderMp4}
-                  onCinemaRender={handleCinemaRender}
-                  onLiveRecord={handleLiveRecord}
-                  videoMetadata={smartVideoMetadata.metadata}
-                  showVideoInformation={smartVideoMetadata.visible}
-                  onRegenerateMetadata={smartVideoMetadata.regenerate}
-                  onMetadataLocaleChange={smartVideoMetadata.setLocale}
-                  onMetadataPlatformChange={smartVideoMetadata.setPlatform}
-                  onMetadataTitleSelect={smartVideoMetadata.selectTitle}
-                  onMetadataCopyFeedback={(msg) => product.showToast(msg, 2000)}
-                  onOpenSmartStudio={() => {
-                    setOpenTopMenuId(null);
-                    setSmartStudioPickerOpen(true);
-                  }}
-                  onEnterSmartStudioMode={(mode) => {
-                    setOpenTopMenuId(null);
-                    void smartStudio.enter(mode);
-                  }}
-                  onOpenCineStudio={() => {
-                    setOpenTopMenuId(null);
-                    setCineStudioOpen(true);
-                  }}
-                  onOpenReferenceCameraStudio={() => {
-                    setOpenTopMenuId(null);
-                    setRefCamStudioOpen(true);
-                    setAppState((prev) => ({
-                      ...prev,
-                      referenceCamera: {
-                        ...(prev.referenceCamera ?? DEFAULT_REFERENCE_CAMERA),
-                        studioOpen: true,
-                      },
-                    }));
-                  }}
-                  vcs={vcs}
-                  appState={appState}
-                  onPatchSceneComposer={handlePatchSceneComposer}
-                  onReplaceSceneComposer={handleReplaceSceneComposer}
-                  visualStyles={visualStyles}
-                  onExportVmd={editor.handleExportVmd}
-                  onNewClip={editor.handleNewClip}
-                  onUndo={editor.handleUndo}
-                  onRedo={editor.handleRedo}
-                  onSimplifyTrack={editor.handleSimplifyTrack}
-                  onClearTrack={editor.handleClearTrack}
-                  onTimeStretch125={() => editor.handleTimeStretch(1.25)}
-                  onTimeStretch080={() => editor.handleTimeStretch(0.8)}
-                  viewportFormat={viewportFormat}
-                  selectedModelHasVmd={Boolean(
-                    appState.models.find((m) => m.id === appState.selectedObjectId)?.hasVmdAnimation
-                  )}
-                  vmdPlaybackEnabled={
-                    appState.models.find((m) => m.id === appState.selectedObjectId)
-                      ?.vmdPlaybackEnabled !== false
-                  }
-                  onToggleVmdPlayback={() => {
-                    const id = appState.selectedObjectId;
-                    if (!id) return;
-                    const model = appState.models.find((m) => m.id === id);
-                    if (!model?.hasVmdAnimation) return;
-                    const currentlyOn = model.vmdPlaybackEnabled !== false;
-                    handleSetVmdPlaybackEnabled(id, !currentlyOn);
-                  }}
-                  isMobile={layout.isMobileLayout}
-                  mobileNavOpen={mobileNavOpen}
-                  onMobileNavOpenChange={setMobileNavOpen}
-                  openMenuId={openTopMenuId}
-                  onOpenMenuIdChange={setOpenTopMenuId}
-                  onTryDemo={() => {
-                    product.dismissOnboarding();
-                    void handleLoadDemoScene(FEATURED_DEMO_ID);
-                  }}
-                />
-              ) : undefined
-            }
-            editorInterface={product.editorInterface}
-            onEditorInterfaceChange={product.handleEditorInterfaceChange}
-            uiMode={product.uiMode}
-            onUiModeChange={product.handleUiModeChange}
-            qualityMode={product.qualityMode}
-            onQualityModeChange={product.handleQualityModeChange}
-            onSaveProject={product.handleSaveProject}
-            onLoadProject={product.handleLoadProject}
-            onLoadProjectFile={() => projectFileInputRef.current?.click()}
-            onShareScene={() => void product.handleShareScene()}
-            onCreateShort={product.openShortsSetup}
-            onExportMp4={handleRenderMp4}
-            hasSavedProject={product.hasSaved}
-            shareBusy={product.shareBusy}
-            hasModel={appState.models.length > 0}
-            onLoadDemo={() => {
-              product.dismissOnboarding();
-              void handleLoadDemoScene(FEATURED_DEMO_ID);
+            onVisible={id => handleToggleVisibility(id, 'model')} onDelete={handleDeleteModel}
+            onMode={setCameraMode} onFormat={handleViewportFormatChange} onQuality={product.handleQualityModeChange}
+            onPlay={() => handleSetIsPlaying(!appState.isPlaying)} onSeek={handleSetCurrentFrame}
+            onUndo={editor.handleUndo} onRedo={editor.handleRedo}
+            onSave={product.handleSaveProject} onOpen={() => projectFileInputRef.current?.click()}
+            onRestore={product.handleLoadProject} onRestoreVersion={product.handleLoadProjectFile} hasSaved={product.hasSaved}
+            onShare={() => void product.handleShareScene()} onShort={product.openShortsSetup}
+            onCreator={() => oneClickCreator.enter()} onExport={handleRenderMp4}
+            onDemo={() => setShowDemoGallery(true)}
+            onImport={async (files, progress) => {
+              product.showToast('', 0);
+              if (files.length === 1 && /\.cube$/i.test(files[0].name)) {
+                handleLutFileDrop(URL.createObjectURL(files[0]), files[0].name);
+                return;
+              }
+              const result = await processImportedAssets(files, progress);
+              if ('error' in result) throw new Error(result.error);
+              if (result.kind === 'style_pack') return void await visualStyles.installImport(files);
+              if (result.kind === 'vmd_only') {
+                if (!vmdAttachTargetModelId && !result.vmd.cameraVmdBlobUrl) {
+                  revokeFileMapUrls(result.vmd.fileMap);
+                  throw new Error('Select a PMX / PMD model before adding VMD.');
+                }
+                handleAttachVmd(vmdAttachTargetModelId ?? '', result.vmd);
+                return;
+              }
+              const hdr = result.hdrFiles[0];
+              if (hdr) handleHdrFileDrop(URL.createObjectURL(hdr), hdr.name);
+              if (result.kind !== 'characters') return;
+              if (!canAddSceneCharacter(appStateRef.current.models.length)) {
+                revokeFileMapUrls(result.models[0].fileMap);
+                throw new Error('Scene limit — ' + MAX_SCENE_CHARACTERS);
+              }
+              handleLoadCustomModel(result.models, settingsForSilentImport(DEFAULT_MODEL_IMPORT_SETTINGS));
             }}
-            onOpenOneClick={() => {
-              product.dismissOnboarding();
-              oneClickCreator.enter();
-            }}
-            onOpenUiComparison={() => setUiCompareOpen(true)}
-          />
-        ) : !isViewer ? (
-          <DesktopLayout
-            showLeftSidebar={showLeftSidebar}
-            onToggleLeftSidebar={() => setShowLeftSidebar(!showLeftSidebar)}
-            sidebar={
-              showLeftSidebar && !smartStudio.state.active && !oneClickCreator.state.active
-                ? studioSidebar({ mobile: isMobile && layout.isMobileLandscape })
-                : null
-            }
-            viewportColumn={viewportColumn}
           />
         ) : (
           viewportColumn
         )}
       </div>
-
-      {!isViewer && ifacePickerOpen ? (
-        <InterfaceSelectionScreen
-          onSelect={(id) => {
-            product.handleEditorInterfaceChange(id);
-            setIfacePickerOpen(false);
-          }}
-        />
-      ) : null}
-
-      {!isViewer && uiCompareOpen ? (
-        <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/70 p-4 studio-safe-area">
-          <div className="w-full max-w-3xl max-h-[90vh] overflow-auto rounded-xl border border-zinc-800 bg-[#0c0f14] shadow-2xl">
-            <UiComparisonPanel
-              current={product.editorInterface}
-              onSelect={(id) => {
-                product.handleEditorInterfaceChange(id);
-                setUiCompareOpen(false);
-              }}
-              onClose={() => setUiCompareOpen(false)}
-            />
-          </div>
-        </div>
-      ) : null}
-
-      {!isViewer && !ifacePickerOpen ? (
-        <MigrationTips
-          editorInterface={product.editorInterface}
-          onOpenComparison={() => setUiCompareOpen(true)}
-          onSwitchToUi3={() => product.handleEditorInterfaceChange('ui3')}
-        />
-      ) : null}
 
     </div>
   );

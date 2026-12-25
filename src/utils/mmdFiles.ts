@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { MMDFlexibleTextureLoader } from './mmdTextureLoader';
 import type { CharacterModelFormat, AssetModelKind } from '../types';
-import { cacheVmdArrayBuffer } from './vmdBlobCache';
+import { cacheVmdFile } from './vmdBlobCache';
+import { isMobileRuntime } from './platform';
 import './mmdCharsetPatch';
 
 export type { CharacterModelFormat };
@@ -30,26 +31,25 @@ interface VmdMetadata {
 }
 
 async function parseVmdMetadata(file: File): Promise<VmdMetadata> {
-  const buffer = await file.arrayBuffer();
-  const mod = await import('mmd-parser');
-  const ParserCtor =
-    (mod as { Parser?: new () => { parseVmd: (buf: ArrayBuffer, raw: boolean) => { metadata: VmdMetadata } } })
-      .Parser ??
-    (mod as { default?: { Parser?: new () => { parseVmd: (buf: ArrayBuffer, raw: boolean) => { metadata: VmdMetadata } } } })
-      .default?.Parser;
-
-  if (!ParserCtor) {
-    return { motionCount: 0, morphCount: 0, cameraCount: 0 };
-  }
-
-  const parser = new ParserCtor();
-  const vmd = parser.parseVmd(buffer, true);
-  const meta = vmd.metadata ?? { motionCount: 0, morphCount: 0, cameraCount: 0 };
-  return {
-    motionCount: meta.motionCount ?? 0,
-    morphCount: meta.morphCount ?? 0,
-    cameraCount: meta.cameraCount ?? 0,
+  // Only read the three counts for routing. Decoding all tracks here used to
+  // allocate a second full motion before the user even selected playback.
+  const read = async (offset: number) => {
+    if (offset + 4 > file.size) throw new Error('Incomplete VMD header');
+    return new DataView(await file.slice(offset, offset + 4).arrayBuffer()).getUint32(0, true);
   };
+  const magic = await file.slice(0, 30).text();
+  if (magic.split('\0', 1)[0] !== 'Vocaloid Motion Data 0002') throw new Error('Invalid VMD signature');
+  const motionCount = await read(50);
+  const faceOffset = 54 + motionCount * 111;
+  const morphCount = await read(faceOffset);
+  const cameraOffset = faceOffset + 4 + morphCount * 23;
+  const cameraCount = await read(cameraOffset);
+  if (cameraOffset + 4 + cameraCount * 61 > file.size) throw new Error('Incomplete VMD data');
+  // The decoder expands every key into JS objects and arrays, including interpolation data.
+  if (motionCount + cameraCount + morphCount / 4 > (isMobileRuntime() ? 220000 : 900000)) {
+    throw new Error('VMD exceeds preview memory budget');
+  }
+  return { motionCount, morphCount, cameraCount };
 }
 
 export async function classifyVmdFiles(vmdFiles: File[]): Promise<{
@@ -57,69 +57,22 @@ export async function classifyVmdFiles(vmdFiles: File[]): Promise<{
   cameraVmd?: File;
 }> {
   const motionVmds: File[] = [];
-  const cameraOnlyCandidates: File[] = [];
-  const cameraNamedCandidates: File[] = [];
-  let combinedCameraVmd: File | undefined;
-  let bestCombinedCameraCount = -1;
-
+  let cameraVmd: File | undefined;
   for (const file of vmdFiles) {
-    let meta: VmdMetadata;
     try {
-      meta = await parseVmdMetadata(file);
-    } catch (err) {
-      console.warn('[MMD] Failed to parse VMD metadata:', file.name, err);
-      meta = { motionCount: 0, morphCount: 0, cameraCount: 0 };
-    }
-
-    const isMotion = meta.motionCount > 0 || meta.morphCount > 0;
-    const isCamera = meta.cameraCount > 0;
-    const nameHintsCamera = /camera|cam|カメラ/i.test(file.name);
-
-    if (isMotion) {
-      motionVmds.push(file);
-    }
-
-    if (isCamera && !isMotion) {
-      cameraOnlyCandidates.push(file);
-    } else if (isCamera && isMotion) {
-      if (meta.cameraCount > bestCombinedCameraCount) {
-        bestCombinedCameraCount = meta.cameraCount;
-        combinedCameraVmd = file;
+      const {motionCount, morphCount, cameraCount} = await parseVmdMetadata(file);
+      if (motionCount || morphCount) {
+        motionVmds.push(file);
+        // An embedded camera should not take over the user's current view.
+        if (cameraCount && /camera|cam|カメラ/i.test(file.name)) cameraVmd ??= file;
+      } else if (cameraCount) {
+        if (!cameraVmd || motionVmds.includes(cameraVmd)) cameraVmd = file;
       }
-    }
-
-    if (nameHintsCamera) {
-      cameraNamedCandidates.push(file);
+    } catch (err) {
+      console.warn('[MMD] Skipping unreadable VMD:', file.name, err);
     }
   }
-
-  if (cameraOnlyCandidates.length > 0) {
-    return {
-      motionVmds,
-      cameraVmd: cameraOnlyCandidates[0],
-    };
-  }
-
-  if (cameraNamedCandidates.length > 0) {
-    const namedOnly = cameraNamedCandidates.find(
-      (f) => !motionVmds.includes(f) || /camera|cam|カメラ/i.test(f.name)
-    );
-    if (namedOnly) {
-      return { motionVmds, cameraVmd: namedOnly };
-    }
-  }
-
-  // Do not hijack the viewport with embedded dance-camera data from motion VMDs.
-  void combinedCameraVmd;
-
-  // Any .vmd not already assigned is treated as character motion.
-  const assigned = new Set<File>(motionVmds);
-  for (const file of vmdFiles) {
-    if (!assigned.has(file) && !/camera|cam|カメラ/i.test(file.name)) {
-      motionVmds.push(file);
-    }
-  }
-
+  if (cameraVmd) return { motionVmds, cameraVmd };
   return { motionVmds };
 }
 
@@ -223,21 +176,21 @@ export function getFileRelativePath(file: File): string {
 export async function getFilesAsync(dataTransfer: DataTransfer): Promise<File[]> {
   const files: File[] = [];
 
-  if (dataTransfer.items) {
+  if (dataTransfer.items?.length) {
     const items = Array.from(dataTransfer.items).filter((i) => i.kind === 'file');
     const promises = items.map((item) => {
-      return new Promise<void>((resolve) => {
+      return new Promise<void>((resolve, reject) => {
         const entry = item.webkitGetAsEntry?.();
         if (entry) {
           const traverse = (e: FileSystemEntry, pathPrefix = ''): Promise<void> => {
-            return new Promise((res) => {
+            return new Promise((res, fail) => {
               if (e.isFile) {
                 (e as FileSystemFileEntry).file((f: File) => {
                   const relPath = pathPrefix ? `${pathPrefix}${f.name}` : f.name;
                   Object.defineProperty(f, '_mmdRelativePath', { value: relPath, enumerable: false });
                   files.push(f);
                   res();
-                });
+                }, fail);
               } else if (e.isDirectory) {
                 const reader = (e as FileSystemDirectoryEntry).createReader();
                 const dirPrefix = pathPrefix ? `${pathPrefix}${e.name}/` : `${e.name}/`;
@@ -246,9 +199,9 @@ export async function getFilesAsync(dataTransfer: DataTransfer): Promise<File[]>
                     if (entries.length === 0) {
                       res();
                     } else {
-                      Promise.all(entries.map((child) => traverse(child, dirPrefix))).then(readAll);
+                      Promise.all(entries.map((child) => traverse(child, dirPrefix))).then(readAll, fail);
                     }
-                  });
+                  }, fail);
                 };
                 readAll();
               } else {
@@ -256,7 +209,7 @@ export async function getFilesAsync(dataTransfer: DataTransfer): Promise<File[]>
               }
             });
           };
-          traverse(entry).then(resolve);
+          traverse(entry).then(resolve, reject);
         } else {
           const f = item.getAsFile();
           if (f) files.push(f);
@@ -349,7 +302,7 @@ export function registerFileInMap(file: File, fileMap: Record<string, string>, b
 
 /** Blob URLs for every file in a drop/folder (shared across multi-character import). */
 export function buildFileMapFromFiles(files: File[]): Record<string, string> {
-  const fileMap: Record<string, string> = {};
+  const fileMap: Record<string, string> = Object.create(null);
   for (const file of files) {
     registerFileInMap(file, fileMap, URL.createObjectURL(file));
   }
@@ -474,7 +427,7 @@ export function createAssetBundleLoadingManager(fileMap: Record<string, string>)
   const manager = createMMDLoadingManager(fileMap);
   const textureLoader = new MMDFlexibleTextureLoader(manager);
   manager.addHandler(
-    /\.(tga|bmp|png|jpe?g|webp|gif|dds|ktx2?|tif|tiff|exr|hdr)$/i,
+    /\.(tga|bmp|png|jpe?g|webp|gif|sph|spa|dds|ktx2?|tif|tiff|exr|hdr)$/i,
     textureLoader
   );
   return manager;
@@ -485,7 +438,7 @@ function buildFileMap(files: File[]): {
   modelFile: File | undefined;
   vmdFiles: File[];
 } {
-  const fileMap: Record<string, string> = {};
+  const fileMap: Record<string, string> = Object.create(null);
   let modelFile: File | undefined;
   const vmdFiles: File[] = [];
 
@@ -579,19 +532,15 @@ export async function processVmdFiles(
     return { error: 'Please select at least one .vmd motion file.' };
   }
 
-  const fileMap: Record<string, string> = {};
-  for (const file of vmdFiles) {
+  const { motionVmds: motionSources, cameraVmd } = await classifyVmdFiles(vmdFiles);
+  if (!motionSources.length && !cameraVmd) {
+    return { error: 'No usable VMD tracks. Check the version (0002), file size and integrity.' };
+  }
+  const fileMap: Record<string, string> = Object.create(null);
+  for (const file of new Set(cameraVmd ? [...motionSources, cameraVmd] : motionSources)) {
     const blobUrl = URL.createObjectURL(file);
     registerFileInMap(file, fileMap, blobUrl);
-    cacheVmdArrayBuffer(blobUrl, await file.arrayBuffer());
-  }
-
-  const { motionVmds, cameraVmd } = await classifyVmdFiles(vmdFiles);
-  const motionSources =
-    motionVmds.length > 0 ? motionVmds : vmdFiles.filter((file) => file !== cameraVmd);
-
-  if (motionSources.length === 0 && !cameraVmd) {
-    return { error: 'No usable motion data found in the selected .vmd file(s).' };
+    cacheVmdFile(blobUrl, file);
   }
 
   const vmdBlobUrls = motionSources.map(
@@ -626,14 +575,7 @@ export async function processMMDFiles(
     return { error: 'Please drop at least one .pmd or .pmx model file.' };
   }
 
-  const { motionVmds, cameraVmd } = await classifyVmdFiles(vmdFiles);
-
-  const motionSources =
-    motionVmds.length > 0 ? motionVmds : vmdFiles.filter((file) => file !== cameraVmd);
-
-  if (motionSources.length === 0 && vmdFiles.length > 0) {
-    motionSources.push(...vmdFiles.filter((file) => file !== cameraVmd));
-  }
+  const { motionVmds: motionSources, cameraVmd } = await classifyVmdFiles(vmdFiles);
 
   const manager = createMMDTextureManager(fileMap);
   const modelBlobUrl = `${fileMap[modelFile.name.toLowerCase()]}#${modelFile.name}`;

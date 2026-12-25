@@ -115,16 +115,16 @@ export class TemplateEngine {
     return this.catalog.find((t) => t.id === id);
   }
 
-  async apply(templateId: string, bridge: TemplateEngineBridge): Promise<boolean> {
+  async apply(templateId: string, bridge: TemplateEngineBridge, durationSec?: number): Promise<boolean> {
     const json = this.get(templateId);
     if (!json) {
-      return templateManager.apply(templateId, bridge, DEFAULT_TEMPLATE_DURATION_SEC);
+      return templateManager.apply(templateId, bridge, durationSec ?? DEFAULT_TEMPLATE_DURATION_SEC);
     }
 
     const sceneId = getSceneTemplate(json.id) ? json.id : templateId;
     const tpl = getSceneTemplate(sceneId);
     if (tpl) {
-      await templateManager.apply(sceneId, bridge, json.duration);
+      await templateManager.apply(sceneId, bridge, durationSec ?? json.duration);
       if (json.aspect !== tpl.aspect) {
         bridge.setViewportFormat(json.aspect);
       }
@@ -137,7 +137,7 @@ export class TemplateEngine {
     if (json.demoId && bridge.getModelCount() === 0) {
       await bridge.loadDemo(json.demoId);
     }
-    bridge.setTimeline(Math.round(json.duration * 30), 0, true);
+    bridge.setTimeline(Math.round((durationSec ?? json.duration) * 30), 0, true);
     return true;
   }
 }

@@ -16,7 +16,7 @@ import {
   type MocapQualityMode,
 } from './engine';
 
-export type { WhamProgress as MocapProgress };
+
 
 /** @deprecated alias — phases now include WHAM stages; progress 0..1 still valid */
 export interface MocapProgress {

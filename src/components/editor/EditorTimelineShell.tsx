@@ -32,7 +32,7 @@ interface EditorTimelineShellProps {
   activeTrack: TimelineTrackId | null;
   /** Pro Mobile bottom sheet — fill available height */
   embeddedInSheet?: boolean;
-  /** UI 3.0 dock / any sized host — fill parent instead of fixed classic height */
+  /** Fill the available timeline height. */
   fillHost?: boolean;
   onPatchSceneStudio?: (patch: Partial<SceneStudioState>) => void;
   onPatchSceneDirector?: (patch: Partial<SceneDirectorState>) => void;

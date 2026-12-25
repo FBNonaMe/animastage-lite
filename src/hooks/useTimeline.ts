@@ -1,3 +1,5 @@
+import { advancePreview, clampFrame, defaultReview, normalizeReview, reviewBounds } from '../studio/review';
+import { isRecordingCapture } from '../video/recordingCapture';
 import { useCallback, useEffect, useRef } from 'react';
 import type {
   AppState,
@@ -51,6 +53,7 @@ export function useTimeline({
 
   const setCurrentFrame = useCallback(
     (frame: number) => {
+      frame = clampFrame(frame, maxFramesRef.current);
       setPlayheadFrame(frame);
       setAppState((prev) => ({
         ...prev,
@@ -63,7 +66,10 @@ export function useTimeline({
 
   const setMaxFrames = useCallback(
     (frames: number) => {
-      setAppState((prev) => ({ ...prev, maxFrames: Math.max(10, frames) }));
+      if (!Number.isFinite(frames)) return;
+      const maxFrames = Math.max(10, Math.round(frames));
+      setAppState(prev => ({ ...prev, maxFrames, currentFrame: clampFrame(prev.currentFrame, maxFrames),
+        review: normalizeReview(prev.review, maxFrames) }));
     },
     [setAppState]
   );
@@ -72,8 +78,11 @@ export function useTimeline({
     (playing: boolean) => {
       setAppState((prev) => {
         if (playing) {
-          setPlayheadFrame(prev.currentFrame);
-          return { ...prev, isPlaying: true };
+          const review = isRecordingCapture() ? defaultReview : prev.review ?? defaultReview;
+          const { start, end } = reviewBounds(review, prev.maxFrames);
+          const currentFrame = prev.currentFrame < start || prev.currentFrame >= end ? start : prev.currentFrame;
+          setPlayheadFrame(currentFrame);
+          return { ...prev, currentFrame, isPlaying: true };
         }
         const frame = Math.floor(playheadRef.current);
         setPlayheadFrame(frame);
@@ -102,7 +111,7 @@ export function useTimeline({
               cameraStudio: {
                 ...prev.cameraStudio,
                 autoFocus: false,
-                directPlacement: true,
+                directPlacement: false,
               },
             }
           : {}),
@@ -290,7 +299,7 @@ export function useTimeline({
             ...prev.cameraStudio,
             autoFocus: false,
             manualCameraLock: true,
-            directPlacement: true,
+            directPlacement: false,
           };
         }
 
@@ -367,6 +376,7 @@ export function useTimeline({
         return {
           ...prev,
           maxFrames,
+          review: normalizeReview(prev.review, maxFrames),
           cameraKeyframes,
           cameraOrbitAnchor,
           cameraMode,
@@ -397,14 +407,16 @@ export function useTimeline({
     let lastPublished = -1;
 
     const tick = (now: number) => {
-      const dt = Math.min(now - last, 50);
+      const dt = document.hidden ? 0 : Math.max(0, Math.min(now - last, 500));
       last = now;
 
-      playheadRef.current += (dt / 1000) * MMD_FPS;
-      if (playheadRef.current > maxFramesRef.current) {
-        playheadRef.current = 0;
+      const review = isRecordingCapture() ? defaultReview : appState.review ?? defaultReview;
+      const step = advancePreview(playheadRef.current, dt / 1000 * MMD_FPS, maxFramesRef.current, review);
+      playheadRef.current = step.frame;
+      if (step.stopped) {
+        setAppState(prev => prev.isPlaying ? { ...prev, isPlaying: false, currentFrame: step.frame } : prev);
+        return;
       }
-
       const frame = Math.floor(playheadRef.current);
       if (frame !== lastPublished) {
         lastPublished = frame;
@@ -418,8 +430,13 @@ export function useTimeline({
     };
 
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [appState.isPlaying, setAppState]);
+    const resumeClock = () => { last = performance.now(); };
+    document.addEventListener('visibilitychange', resumeClock);
+    return () => {
+      document.removeEventListener('visibilitychange', resumeClock);
+      cancelAnimationFrame(raf);
+    };
+  }, [appState.isPlaying, appState.review, setAppState]);
 
   return {
     setCurrentFrame,

@@ -20,6 +20,8 @@ function mergeComposer(
   const merged: Partial<SceneComposerState> = {
     ...patch,
     ...(stylePatch?.composer ?? {}),
+    lights: { ...current.lights, ...patch?.lights, ...stylePatch?.composer?.lights },
+    effectLevels: { ...current.effectLevels, ...patch?.effectLevels, ...stylePatch?.composer?.effectLevels },
   };
   if (visualStyle) merged.visualStyle = visualStyle;
   if (materialOverride) merged.materialOverride = materialOverride;

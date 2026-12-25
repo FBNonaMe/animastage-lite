@@ -4,7 +4,8 @@
 import type { AppState } from '../../types';
 import { DEFAULT_ASRP } from '../defaults';
 import { pipelineToRenderFlags } from '../pipelineMap';
-import { getAsrpVisualStyle, type AsrpVisualStyleId } from './visualStyles';
+import { getAsrpVisualStyle } from './visualStyles';
+import type { AsrpVisualStyleId } from './types';
 import { DEFAULT_CINEMATIC_RENDER } from '../../cinematicRender/defaults';
 import type { ComposerVisualStyleId } from '../../sceneComposer/types';
 import type { CinematicRenderStyleId } from '../../cinematicRender/types';

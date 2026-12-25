@@ -1,6 +1,6 @@
 import type { AppState, ViewportFormat } from '../types';
 
-export type StudioUiMode = 'beginner' | 'pro';
+
 
 /** How the user entered the studio from marketing. */
 export type StudioEntryFlow = 'default' | 'demo' | 'upload' | 'creator';

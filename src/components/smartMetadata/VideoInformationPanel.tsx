@@ -46,7 +46,7 @@ export default function VideoInformationPanel({
   onTitleSelect,
   onCopyFeedback,
 }: VideoInformationPanelProps) {
-  const ui = getMetadataUi(metadata.locale);
+  const ui = getMetadataUi('en');
   const [copyFlash, setCopyFlash] = useState<string | null>(null);
 
   const flash = useCallback(

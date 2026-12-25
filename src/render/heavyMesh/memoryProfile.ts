@@ -16,7 +16,7 @@ export const HEAVY_MESH_MEMORY = {
   maxTextureSize: 1024,
 } as const;
 
-let runtimeMaxTextureSize = HEAVY_MESH_MEMORY.maxTextureSize;
+let runtimeMaxTextureSize: number = HEAVY_MESH_MEMORY.maxTextureSize;
 
 export function getRuntimeMaxTextureSize(): number {
   return runtimeMaxTextureSize;
@@ -53,7 +53,7 @@ export function estimateSkinnedMeshMemoryMb(mesh: SkinnedMesh): number {
     for (const mat of mats) {
       if (!mat) continue;
       for (const key of ['map', 'normalMap', 'emissiveMap', 'alphaMap', 'specularMap'] as const) {
-        const tex = (mat as Record<string, Texture | undefined>)[key];
+        const tex = (mat as unknown as Record<string, Texture | undefined>)[key];
         if (tex?.image) {
           const w = (tex.image as { width?: number }).width ?? 0;
           const h = (tex.image as { height?: number }).height ?? 0;

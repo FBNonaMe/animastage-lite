@@ -157,6 +157,7 @@ export type CharacterModelFormat = 'mmd' | 'fbx' | 'gltf' | 'obj';
 export type AssetModelKind = 'stage' | 'character' | 'prop';
 
 export interface MMDModel {
+  userOverrodeHeavyFxDefaults?: boolean;
   id: string;
   name: string;
   type: 'pmx' | 'pmd' | 'miku' | 'kizuna' | 'custom';
@@ -474,6 +475,7 @@ export const DEFAULT_STYLE_GALLERY: StyleGalleryRuntimeState = {
 };
 
 export interface AppState {
+  review?: import('./studio/review').ReviewSettings;
   objects: SceneObject[];
   models: MMDModel[];
   selectedObjectId: string | null;
@@ -520,7 +522,7 @@ export interface AppState {
   styleGallery: StyleGalleryRuntimeState;
   /** Cinematic camera + rendering engine (procedural paths, lighting, adaptive FX). */
   cinematic?: import('./product/cinematic/types').CinematicEngineState;
-  /** Cinematic Rendering System — quality presets, sun, weather, styles (UI 3.0). */
+  /** Cinematic Rendering System — quality presets, sun, weather, styles. */
   cinematicRender?: import('./cinematicRender/types').CinematicRenderState;
   /** Built-in Improved Box Projected Reflections (always on by default). */
   reflectionSystem?: import('./reflections/types').ReflectionSystemSettings;

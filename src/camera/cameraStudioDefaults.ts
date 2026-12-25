@@ -11,5 +11,5 @@ export const DEFAULT_CAMERA_STUDIO: CameraStudioSettings = {
   backgroundBlur: 0,
   liveOrbit: false,
   manualCameraLock: false,
-  directPlacement: true,
+  directPlacement: false,
 };

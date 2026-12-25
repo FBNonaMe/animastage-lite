@@ -97,7 +97,7 @@ export default function ViewportPerfMonitor({
       tris: tris.toLocaleString(),
       autoScale: `${scalePct}%`,
     });
-  }, 1000);
+  });
 
   return null;
 }

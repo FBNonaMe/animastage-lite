@@ -13,19 +13,20 @@ export function applyMaterialVisibility(
     if (!(child as THREE.Mesh).isMesh) return;
     const mesh = child as THREE.Mesh;
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    let visible = true;
+    // PMX stores the entire character in a single mesh with material groups.
+    // Toggling the mesh itself would hide all remaining parts as well.
     for (const mat of mats) {
-      const name = (mat?.name ?? '').toLowerCase();
-      if (solo && name !== solo && !name.includes(solo)) {
-        visible = false;
-        break;
-      }
-      if (hidden.has(name)) {
-        visible = false;
-        break;
+      if (!mat) continue;
+      const name = mat.name.toLowerCase();
+      const show = (!solo || name.includes(solo)) && !hidden.has(name);
+      if (!show && mat.visible) {
+        mat.userData.hiddenByStudio = true;
+        mat.visible = false;
+      } else if (show && mat.userData.hiddenByStudio) {
+        mat.visible = true;
+        delete mat.userData.hiddenByStudio;
       }
     }
-    mesh.visible = visible;
   });
 }
 

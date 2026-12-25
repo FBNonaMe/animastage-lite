@@ -127,6 +127,20 @@ import { isMobileRuntimeCapsActive } from '../perf/mobileRuntimeCaps';
 import AnimeNprBridge from '../render/animeNpr/AnimeNprBridge';
 import PathTracerBridge from '../pathTracer/PathTracerBridge';
 
+// Multipass outlines and large shadow maps are disproportionately expensive on
+// software WebGL. Use the lightweight preview there, including desktop WebViews.
+const softwareRenderers = new WeakMap<THREE.WebGLRenderer, boolean>();
+function usesSoftwareGL(gl: THREE.WebGLRenderer): boolean {
+  const known = softwareRenderers.get(gl);
+  if (known !== undefined) return known;
+  const context = gl.getContext();
+  const info = context.getExtension('WEBGL_debug_renderer_info');
+  const renderer = context.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? context.RENDERER);
+  const software = /swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer);
+  softwareRenderers.set(gl, software);
+  return software;
+}
+
 function MMDOutlineEffect() {
   const { gl, scene, camera, size } = useThree();
 
@@ -248,6 +262,7 @@ interface SceneContentProps {
   onRecordingTick?: () => void;
   onInvalidateReady?: (invalidate: () => void) => void;
   highlightMaterialName?: string | null;
+  onImportNotice?: (id: string, message: string, failed: boolean) => void;
   onPmxMetadataLoaded?: (
     modelId: string,
     meta: {
@@ -346,6 +361,7 @@ function SceneContent({
   onRecordingTick,
   onInvalidateReady,
   highlightMaterialName = null,
+  onImportNotice,
   onPmxMetadataLoaded,
   onApisReportUpdate,
   onPerfStats,
@@ -385,8 +401,9 @@ function SceneContent({
     dynamicSky.enabled && !hasCustomBg ? resolveDynamicSkyLook(dynamicSky) : null;
   const vertical = viewportFormat === '9:16';
   const qualityGpu = getCharacterQualityGpu(characterQuality, viewportFormat);
+  const softwarePreview = useThree(state => usesSoftwareGL(state.gl)) && !captureChrome;
   const useOutline =
-    shouldUseCharacterOutline(characterQuality, viewportFormat) &&
+    !softwarePreview && shouldUseCharacterOutline(characterQuality, viewportFormat) &&
     !vertical;
   const rtxResolved = resolveRtxSettings(appState.rtxSettings, viewportFormat);
   const godRaySunRef = useRef<THREE.Mesh>(null);
@@ -460,17 +477,16 @@ function SceneContent({
     [appState, viewportFormat, exportQualityBoost, cinemaCapture, vertical]
   );
   const postFxResolved = useMemo(() => {
-    const merged = mergeVisualFxFromFrame(postFx, asrpFrame);
+    // Classic preview uses the actual FX switches. A cinematic preset must
+    // never silently re-enable bloom, color grading or AO on a blank scene.
+    const merged = mmdFidelity && !cinemaCapture ? postFx : mergeVisualFxFromFrame(postFx, asrpFrame);
     // Apply VQ gates without mutating user settings permanently.
     return {
       ...merged,
       ssaoEnabled:
         vqBudget.ao &&
-        (merged.ssaoEnabled === true ||
-          vqBudget.preset === 'photo' ||
-          vqBudget.preset === 'cinematic' ||
-          vqBudget.preset === 'ultra' ||
-          vqBudget.preset === 'high'),
+        (merged.ssaoEnabled === true || ((!mmdFidelity || cinemaCapture) &&
+          ['photo', 'cinematic', 'ultra', 'high'].includes(vqBudget.preset))),
       ssaoHalfRes: vqBudget.aoHalfRes ? true : merged.ssaoHalfRes,
       bloomEnabled: vqBudget.bloom ? merged.bloomEnabled : false,
       bloomIntensity: Math.min(
@@ -478,13 +494,14 @@ function SceneContent({
         vqBudget.bloomIntensityCap
       ),
       dofEnabled: vqBudget.dof ? merged.dofEnabled : false,
-      smaaEnabled: vqBudget.smaa ? merged.smaaEnabled !== false : merged.smaaEnabled,
+      smaaEnabled: vqBudget.smaa && merged.smaaEnabled !== false &&
+        (!mmdFidelity || cinemaCapture || appState.visualFx.smaaEnabled === true),
       godRaysEnabled: vqBudget.godRays ? merged.godRaysEnabled === true : false,
       floorReflection: vqBudget.reflections
         ? merged.floorReflection
         : Math.min(merged.floorReflection, 0.2),
     };
-  }, [postFx, asrpFrame, vqBudget]);
+  }, [postFx, asrpFrame, vqBudget, mmdFidelity, cinemaCapture, appState.visualFx.smaaEnabled]);
   const cineShadowBoost =
     cineRender?.enabled &&
     (cineRender.qualityPreset === 'cinematic' ||
@@ -507,14 +524,14 @@ function SceneContent({
     )
   );
   const softShadows =
-    vqBudget.softShadows &&
+    !softwarePreview && vqBudget.softShadows &&
     asrpFrame.budgets.softShadows &&
     asrpFrame.budgets.shadowTier !== 'off';
   const rp3 = appState.renderPipeline3;
   const rp2 = appState.renderPipeline2;
   const contactSrc = rp3?.enabled ? rp3.contactShadows : rp2?.contactShadows;
   const contactShadows =
-    vqBudget.contactShadows &&
+    !softwarePreview && vqBudget.contactShadows &&
     asrpFrame.budgets.contactShadows &&
     asrpFrame.budgets.shadowTier !== 'off' &&
     (contactSrc ? contactSrc.enabled !== false : true);
@@ -554,7 +571,6 @@ function SceneContent({
       <CinemaCaptureBridge />
       <ViewportSnapshotBridge onReady={onCaptureFrameReady ?? undefined} />
       <PerfFrameBegin />
-      <PerfFrameEnd />
       <MultiCharacterPhysicsCap />
       <MultiCharacterPerfSync
         models={appState.models}
@@ -564,18 +580,14 @@ function SceneContent({
         characterQuality={characterQuality}
         viewportFormat={viewportFormat}
         portraitLite={vertical}
+        software={softwarePreview}
+        previewPlaying={appState.isPlaying && !captureChrome}
         rtxEnabled={appState.rtxModeEnabled}
         templateMotion={templateMotion}
         liveRecordingCap={
           isInteractiveRecordingCapture() ? recordingCaptureState.maxDpr : undefined
         }
       />
-      {onPerfStats && (
-        <ViewportPerfMonitor
-          onUpdate={onPerfStats}
-          isRecordingVideo={isRecordingVideo}
-        />
-      )}
       <RecordingBridge
         recordingActive={isRecordingVideo}
         onTick={onRecordingTick}
@@ -598,7 +610,7 @@ function SceneContent({
         directPlacement={appState.cameraStudio.directPlacement !== false}
       />
 
-      {useOutline && (mmdFidelity || !postFxResolved.bloomEnabled) && !vertical && <MMDOutlineEffect />}
+      {useOutline && !isMobileRuntime() && visibleModelCount > 0 && (mmdFidelity || !postFxResolved.bloomEnabled) && !vertical && <MMDOutlineEffect />}
       <BloomToneBoost
         visualFx={postFxResolved}
         viewportFormat={viewportFormat}
@@ -680,7 +692,7 @@ function SceneContent({
           shadowMapSize={shadowMapSize}
           renderTier={appState.renderTier}
           hideBuiltinFloor={
-            hasImportedStage || Boolean(appState.ashfallCity?.enabled)
+            hasImportedStage || appState.sceneComposer?.bgMode === 'custom' || Boolean(appState.ashfallCity?.enabled)
           }
           sceneComposer={appState.sceneComposer}
           softShadows={softShadows}
@@ -754,7 +766,7 @@ function SceneContent({
       ) : null}
 
       {showGrid && !hasImportedStage && !(appState.ashfallCity?.enabled) && (
-        <gridHelper args={[30, 30, '#6f42c1', '#222']} position={[0, 0.01, 0]} />
+        <gridHelper args={[60, 30, '#556681', '#313c50']} position={[0, 0.01, 0]} />
       )}
 
       {/* Scene FX 2.0 owns precipitation when active — avoids double rain layers. */}
@@ -789,7 +801,7 @@ function SceneContent({
           ...appState,
           reflectionSystem: {
             ...(appState.reflectionSystem ?? DEFAULT_REFLECTION_SYSTEM),
-            ...asrpFrame.reflectionOverrides,
+            ...(mmdFidelity && !cinemaCapture ? {} : asrpFrame.reflectionOverrides),
             resolution:
               asrpFrame.reflectionOverrides.resolution ??
               appState.reflectionSystem?.resolution ??
@@ -890,7 +902,7 @@ function SceneContent({
                 }
                 hideStagingChrome={captureChrome}
                 onPmxMetadata={
-                  isActive && onPmxMetadataLoaded
+                  onPmxMetadataLoaded
                     ? (meta, skMesh) => onPmxMetadataLoaded(model.id, meta, skMesh)
                     : undefined
                 }
@@ -913,6 +925,7 @@ function SceneContent({
               />
             ) : (
               <MMDModelWrapper
+                onImportNotice={(msg, failed) => onImportNotice?.(model.id, msg, failed)}
                 key={model.id}
                 sceneModelId={model.id}
                 modelVisible={modelVisible}
@@ -998,7 +1011,7 @@ function SceneContent({
                   isActive ? highlightMaterialName : null
                 }
                 onPmxMetadata={
-                  isActive && onPmxMetadataLoaded
+                  onPmxMetadataLoaded
                     ? (meta, skMesh) => onPmxMetadataLoaded(model.id, meta, skMesh)
                     : undefined
                 }
@@ -1111,6 +1124,17 @@ function SceneContent({
 
       <AnimeNprBridge appState={appState} />
 
+      {/* Keep observers at priority zero. Positive R3F subscriptions turn off
+          the default renderer even when there is no postprocessing pass. */}
+      <PerfFrameEnd />
+      {onPerfStats && (
+        <ViewportPerfMonitor
+          onUpdate={onPerfStats}
+          isRecordingVideo={isRecordingVideo}
+        />
+      )}
+
+
       {canvasHostRef ? (
         <PathTracerBridge
           appState={appState}
@@ -1146,6 +1170,8 @@ interface ViewportProps {
   onBoneTransform?: (modelId: string, boneId: string, update: BoneTransformUpdate) => void;
   onModelMove?: (modelId: string, x: number, y: number, z: number) => void;
   onModelRotate?: (modelId: string, x: number, y: number, z: number) => void;
+  unified?: boolean;
+  onInstallStylePack?: (files: File[]) => void | Promise<void>;
   onLoadCustomModel?: (data: ProcessedMMDFiles | ProcessedMMDFiles[]) => void;
   onAttachVmd?: (modelId: string, vmd: ProcessedVmdFiles) => void;
   attachVmdTargetModelId?: string | null;
@@ -1175,6 +1201,7 @@ interface ViewportProps {
   onCaptureFrameReady?: (capture: () => string | null) => void;
   onInvalidateReady?: (invalidate: () => void) => void;
   highlightMaterialName?: string | null;
+  onImportNotice?: (id: string, message: string, failed: boolean) => void;
   onPmxMetadataLoaded?: (
     modelId: string,
     meta: {
@@ -1217,6 +1244,7 @@ export default function Viewport({
   onBoneTransform,
   onModelMove,
   onModelRotate,
+  unified, onInstallStylePack,
   onLoadCustomModel,
   onAttachVmd,
   attachVmdTargetModelId = null,
@@ -1243,6 +1271,7 @@ export default function Viewport({
   onCaptureFrameReady,
   onInvalidateReady,
   highlightMaterialName = null,
+  onImportNotice,
   onPmxMetadataLoaded,
   onApisReportUpdate,
   onTryDemo,
@@ -1257,7 +1286,8 @@ export default function Viewport({
   const captureChrome = isRecordingVideo || isRecordingCapture();
   const cinemaCapture = isCinemaRenderCapture();
   // Cinema Render unlocks full quality even on portrait — no lite path during export.
-  const portraitLite = isPortraitFormat(viewportFormat) && !cinemaCapture;
+  const [softwareGL, setSoftwareGL] = useState(false);
+  const portraitLite = (isPortraitFormat(viewportFormat) || isMobileRuntime() || softwareGL) && !cinemaCapture;
   const [graphicsEpoch, setGraphicsEpoch] = useState(() => getGraphicsEpoch());
   const [gpuSuspended, setGpuSuspended] = useState(() => isGpuSuspended());
   const [gpuBlocked, setGpuBlocked] = useState(() => isWebGlContextBlocked());
@@ -1409,7 +1439,7 @@ export default function Viewport({
   }, []);
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
-    setIsHovering(true);
+    if (!unified) setIsHovering(true);
   };
 
   const handleDragLeave = (e: React.DragEvent) => {
@@ -1473,6 +1503,7 @@ export default function Viewport({
         }
 
         if (result.kind === 'style_pack') {
+          if (onInstallStylePack) { await onInstallStylePack(files); setLoadingMsg(''); return; }
           alert(
             'This is a shader / style pack. Open FX → Visual Style → import folder or ZIP.'
           );
@@ -1501,10 +1532,11 @@ export default function Viewport({
         setLoadingMsg('');
       } catch (err) {
         console.error('Error reading dropped files', err);
+        alert(err instanceof Error ? err.message : 'Cannot read dropped files.');
         setLoadingMsg('');
       }
     },
-    [onLoadCustomModel, onHdrFileDrop, onLutFileDrop, onAttachVmd, attachVmdTargetModelId]
+    [onLoadCustomModel, onInstallStylePack, onHdrFileDrop, onLutFileDrop, onAttachVmd, attachVmdTargetModelId]
   );
 
   const handleBoneTransform = useCallback(
@@ -1617,13 +1649,13 @@ export default function Viewport({
         <div className="flex items-center bg-[#121418]/85 border border-zinc-800 rounded-md overflow-hidden shadow-md backdrop-blur-sm">
           <button
             type="button"
-            onClick={() => onEnterDirectCameraMode?.() ?? onSetCameraMode?.('free')}
+            onClick={() => onEnterDirectCameraMode ? onEnterDirectCameraMode() : onSetCameraMode?.('free')}
             className={`px-1.5 py-0.5 md:px-2.5 md:py-1 flex items-center gap-0.5 md:gap-1 font-bold uppercase tracking-wide transition-colors cursor-pointer ${
               appState.cameraMode === 'free' && appState.cameraStudio.directPlacement !== false
                 ? 'bg-[#39c5bb]/20 text-[#39c5bb]'
                 : 'text-zinc-400 hover:text-zinc-200'
             }`}
-            title="Ручная камера — перетаскивай голубой маркер как персонажа, ЛКМ орбита, колесо зум"
+            title="Drag the blue marker to move the camera. Drag the view to orbit and scroll to zoom."
           >
             <Move className="w-2.5 h-2.5 md:w-3 md:h-3" />
             <span className="hidden sm:inline">Move Cam</span>
@@ -1723,7 +1755,7 @@ export default function Viewport({
         </div>
       )}
 
-      {showCisReadyCard &&
+      {!unified && showCisReadyCard &&
       cisReadyKey &&
       cisCardDismissed !== cisReadyKey &&
       activeModel?.cisReport?.userSummary &&
@@ -1760,7 +1792,7 @@ export default function Viewport({
         </div>
       )}
 
-      {activeModel && !captureChrome && (
+      {activeModel && (!unified || showBones || !appState.selectedBoneId) && !captureChrome && (
         <div className="vp-bone-hud absolute top-20 max-md:top-auto max-md:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-20 flex items-center gap-0.5 md:gap-1 bg-[#121418]/90 border border-zinc-800 rounded-lg p-0.5 md:p-1 shadow-lg backdrop-blur-md pointer-events-auto">
           <button
             type="button"
@@ -1866,11 +1898,12 @@ export default function Viewport({
         }}
         onCreated={({ gl }) => {
           recordWebGlContextCreated();
+          setSoftwareGL(usesSoftwareGL(gl));
           onGlCanvasReady?.(gl.domElement);
           gl.outputColorSpace = THREE.SRGBColorSpace;
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 1.05;
-          gl.shadowMap.enabled = !portraitLite || isCinemaRenderCapture();
+          gl.shadowMap.enabled = (!portraitLite && !usesSoftwareGL(gl)) || isCinemaRenderCapture();
           if (!portraitLite || isCinemaRenderCapture()) {
             gl.shadowMap.type =
               appState.cinematicRender?.softShadows === false
@@ -1945,9 +1978,10 @@ export default function Viewport({
           onRecordingTick={onRecordingTick}
           onInvalidateReady={onInvalidateReady}
           highlightMaterialName={highlightMaterialName}
+          onImportNotice={onImportNotice}
           onPmxMetadataLoaded={onPmxMetadataLoaded}
           onApisReportUpdate={onApisReportUpdate}
-          onPerfStats={setPerfStats}
+          onPerfStats={unified && !appState.isPlaying ? undefined : setPerfStats}
           onCaptureFrameReady={onCaptureFrameReady}
           onDynamicSkyTick={onDynamicSkyTick}
           onSmartViewportPatch={onSmartViewportPatch}
@@ -2000,7 +2034,7 @@ export default function Viewport({
         </div>
       )}
 
-      {!isProMobile && !hasModel && !loadingMsg && !isHovering && !emptyHintDismissed ? (
+      {!unified && !isProMobile && !hasModel && !loadingMsg && !isHovering && !emptyHintDismissed ? (
         <ViewportEmptyState
           onTryDemo={onTryDemo}
           onCreateFirstVideo={onCreateFirstVideo}
@@ -2008,11 +2042,11 @@ export default function Viewport({
         />
       ) : null}
 
-      <PerformanceOverlay
+      {(!unified || appState.isPlaying) && <PerformanceOverlay
         fps={perfStats.fps}
         frameMs={perfStats.frameMs}
         autoScale={perfStats.autoScale}
-      />
+      />}
       <VqDebugHud />
 
       <div

@@ -49,7 +49,7 @@ const LIVE_KEYS: (keyof PostFxLiveParams)[] = [
 export function patchPostFxLive(patch: Partial<PostFxLiveParams>): void {
   for (const key of LIVE_KEYS) {
     if (patch[key] !== undefined) {
-      (postFxLive as Record<string, unknown>)[key] = patch[key];
+      (postFxLive as unknown as Record<string, unknown>)[key] = patch[key];
     }
   }
 }

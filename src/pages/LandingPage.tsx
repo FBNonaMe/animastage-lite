@@ -62,8 +62,8 @@ const SHARED_PLATFORM = [
   },
   {
     icon: LayoutDashboard,
-    title: 'UI 3.0 Studio',
-    desc: 'Redesigned shell — Scene Studio, FX inspector, multi-tab timeline.',
+    title: 'Playback tools',
+    desc: 'Mark frames, loop a section and preview a motion at five speeds.',
   },
   {
     icon: Sun,
@@ -103,12 +103,12 @@ const FAQ = [
     a: 'Full studio. Open Studio on the web or install the Android app — import models, edit motion/FX/camera, run mocap, bake physics-aware looks, and export MP4. Sample scenes are optional starter packs, not the product limit.',
   },
   {
-    q: 'What is new in v1.4?',
-    a: 'UI 3.0 Studio with Scene Studio 2.0, Cinematic FX (HDR bloom, grade, SSR, vignette, lens), Anime NPR, Path Tracer Lab with OIDN denoise, Director Workflow, Smart Pose presets, WHAM mocap, OpenRouter AI, Dynamic Sky, and a CapCut-style Android dock.',
+    q: 'What is new in v1.5?',
+    a: 'Start with an empty scene, add PMX files or ZIP bundles and frame the selected model. The camera has a reset button and adjustable speed. The layout adapts to phones and desktops.',
   },
   {
     q: 'Is the Android app the same as the website?',
-    a: `Yes — same AnimaStage Lite engine. Web is landscape-friendly; Android v${ANDROID_RELEASE.version} is portrait (vertical) for Shorts. UI 3.0, Scene Studio, Cinematic FX, Director, mocap, and MP4 export ship on both.`,
+    a: 'The website and the Android app share the same editor. The version on Google Play may differ.',
   },
   {
     q: 'Are files uploaded to a server?',
@@ -116,7 +116,7 @@ const FAQ = [
   },
   {
     q: 'Where do I get Android?',
-    a: `Google Play (recommended) or optional sideload APK. Min ${ANDROID_RELEASE.minAndroid}.`,
+    a: `Install from Google Play. Minimum ${ANDROID_RELEASE.minAndroid}.`,
   },
 ] as const;
 
@@ -197,7 +197,7 @@ export default function LandingPage({
     },
     buildSoftwareApplicationSchema(
       SITE_URL,
-      'Official AnimaStage Lite — full MMD studio for browser and Android. UI 3.0, Scene Studio 2.0, Cinematic FX, Director Workflow, PMX/VMD, MP4 export.'
+      'Official AnimaStage Lite — full MMD studio for browser and Android. Playback tools, Scene Studio 2.0, Cinematic FX, Director Workflow, PMX/VMD, MP4 export.'
     ),
     buildOrganizationSchema(),
   ];
@@ -205,10 +205,10 @@ export default function LandingPage({
   return (
     <div className="w-full min-h-screen overflow-x-hidden overflow-y-visible landing-mesh text-zinc-100 font-sans antialiased">
       <SeoHead
-        title="AnimaStage Lite — UI 3.0 MMD Studio for Web & Android"
-        description="Full browser + Android MMD studio. UI 3.0, Scene Studio 2.0, Cinematic FX, Anime NPR, Path Tracer Lab, Director Workflow, Dynamic Sky, WHAM mocap, OpenRouter AI. Free · client-side · not a demo."
+        title="AnimaStage Lite — MMD Studio for Web & Android"
+        description="Full browser + Android MMD studio. Playback tools, Scene Studio 2.0, Cinematic FX, Anime NPR, Path Tracer Lab, Director Workflow, Dynamic Sky, WHAM mocap, OpenRouter AI. Free · client-side · not a demo."
         canonical={SITE_URL}
-        keywords="MMD studio, UI 3.0, Scene Studio, Cinematic FX, MikuMikuDance browser, AnimaStage Lite, Path Tracer"
+        keywords="MMD studio, Playback tools, Scene Studio, Cinematic FX, MikuMikuDance browser, AnimaStage Lite, Path Tracer"
         ogUrl={SITE_URL}
         jsonLd={homeJsonLd}
       />
@@ -231,7 +231,7 @@ export default function LandingPage({
               Guide
             </a>
             <button type="button" onClick={() => scrollTo('whats-new')} className={navCls('whats-new')}>
-              New in 1.4
+              New in 1.5
             </button>
             <button type="button" onClick={() => scrollTo('features')} className={navCls('features')}>
               Features
@@ -285,7 +285,7 @@ export default function LandingPage({
                   AnimaStage Lite
                 </h1>
                 <p className="font-display text-xl sm:text-2xl text-cyan-100/90 mb-4 tracking-tight">
-                  UI 3.0 — MMD Studio for browser &amp; phone
+                  MMD Studio for browser &amp; phone
                 </p>
 
                 <p className="text-lg text-zinc-400 leading-relaxed max-w-xl mx-auto lg:mx-0 mb-4">
@@ -340,7 +340,7 @@ export default function LandingPage({
                     Web · landscape / desktop
                     <span className="text-zinc-700">·</span>
                     <Smartphone className="w-3.5 h-3.5 text-emerald-400/80 shrink-0" />
-                    Android · portrait Shorts
+                    Android · portrait and landscape
                     <span className="text-zinc-700">·</span>
                     Open source on GitHub
                   </p>
@@ -365,8 +365,7 @@ export default function LandingPage({
                 Same studio on Web &amp; Android
               </h2>
               <p className="text-zinc-400 text-sm sm:text-base max-w-2xl mx-auto">
-                UI 3.0 Studio, Scene Studio 2.0, Cinematic FX, Director Workflow, and CapCut-style mobile UI —
-                available in the browser and the Play app.
+                Search and pin tools, save camera views and adjust transforms in one workspace that adapts to your screen.
               </p>
             </div>
 
@@ -415,7 +414,7 @@ export default function LandingPage({
                 <Monitor className="w-8 h-8 text-cyan-400 mb-4" />
                 <h3 className="font-display font-bold text-xl text-white mb-2">Web studio</h3>
                 <p className="text-sm text-zinc-400 mb-4 leading-relaxed">
-                  Full UI 3.0 layout for desktop &amp; landscape. Scene Studio moods, Lighting Studio,
+                  One workspace for desktop and mobile. Scene Studio moods, Lighting Studio,
                   Cinematic FX stack, Path Tracer Lab, and multi-track timeline.
                 </p>
                 <ul className="space-y-2 text-sm text-zinc-500 mb-6">
@@ -431,7 +430,7 @@ export default function LandingPage({
                 <Smartphone className="w-8 h-8 text-emerald-400 mb-4" />
                 <h3 className="font-display font-bold text-xl text-white mb-2">Android app</h3>
                 <p className="text-sm text-zinc-400 mb-4 leading-relaxed">
-                  Portrait shell for Shorts. CapCut-style bottom dock — Scene, FX, Camera, Timeline.
+                  Rotate the phone to edit in landscape or preview vertical clips in portrait.
                   Same Scene Studio, Cinematic FX, import, and MP4 share sheet as the site.
                 </p>
                 <ul className="space-y-2 text-sm text-zinc-500 mb-6">
@@ -497,7 +496,7 @@ export default function LandingPage({
             <h2 className="font-display font-bold text-2xl text-white mb-8">Three steps to your first clip</h2>
             <div className="grid sm:grid-cols-3 gap-4 text-left">
               {[
-                { step: '1', title: 'Open Studio', desc: 'UI 3.0 — browser or Android app', action: onStart, cta: 'Launch' },
+                { step: '1', title: 'Open Studio', desc: 'Browser or Android app', action: onStart, cta: 'Launch' },
                 { step: '2', title: 'Scene & motion', desc: 'Scene Studio mood + VMD or WHAM mocap', action: onStart, cta: 'Build scene' },
                 { step: '3', title: 'Look & export', desc: 'Cinematic FX / NPR → MP4 Shorts', action: onStart, cta: 'Go export' },
               ].map((item) => (
@@ -660,7 +659,7 @@ export default function LandingPage({
               <p className="text-zinc-400 text-sm sm:text-base max-w-2xl mx-auto">
                 Install from{' '}
                 <strong className="text-zinc-200 font-semibold">Google Play</strong> — the same
-                editor as animastage-lite.app, packaged for portrait WebView.{' '}
+                editor as animastage-lite.app, packaged for Android WebView.{' '}
                 <a href="/roadmap" className="text-emerald-400 hover:text-emerald-300 font-semibold">
                   Full tutorial →
                 </a>
@@ -699,10 +698,10 @@ export default function LandingPage({
                     ))}
                   </div>
                   <h3 className="font-display font-bold text-xl text-white mb-2">
-                    AnimaStage Lite — portrait studio
+                    AnimaStage Lite — mobile studio
                   </h3>
                   <p className="text-sm text-zinc-400 leading-relaxed max-w-xl">
-                    Opens into UI 3.0: Scene Studio, timeline, Cinematic FX, Path Tracer Lab, MP4 via Share —
+                    Open the studio for playback tools, Cinematic FX, Path Tracer Lab, MP4 via Share —
                     100% client-side.
                   </p>
                 </div>
@@ -761,23 +760,6 @@ export default function LandingPage({
                 </ol>
               </div>
 
-              <details className="rounded-xl border border-white/5 bg-zinc-950/50 p-4 sm:p-5">
-                <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-zinc-400">
-                  Optional sideload APK
-                </summary>
-                <p className="text-[11px] text-zinc-500 mt-3 mb-2 break-all">
-                  File: <code className="text-zinc-400">{ANDROID_RELEASE.downloadName}</code>
-                  {' · '}
-                  <a href={ANDROID_RELEASE.url} download={ANDROID_RELEASE.downloadName} className="text-emerald-400/90 hover:text-emerald-300">
-                    {ANDROID_RELEASE.directUrl}
-                  </a>
-                </p>
-                <ol className="space-y-2 text-sm text-zinc-500 list-decimal list-inside">
-                  {ANDROID_RELEASE.sideloadInstallSteps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-              </details>
             </div>
 
             <p className="text-center text-xs text-zinc-500">
@@ -828,7 +810,7 @@ export default function LandingPage({
             <GooglePlayButton className="mt-8" />
             <p className="mt-2 text-xs text-zinc-600">
               <button type="button" onClick={() => scrollTo('android')} className="hover:text-zinc-400 cursor-pointer">
-                Install guide &amp; sideload APK
+                Installation guide
               </button>
               {' · '}
               <button type="button" onClick={onStartDemo} className="hover:text-zinc-400 cursor-pointer">

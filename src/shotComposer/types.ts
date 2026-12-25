@@ -141,7 +141,7 @@ export const DEFAULT_SHOT_COMPOSER: ShotComposerState = {
   customHeight: 1.6,
   orientMode: 'face_camera',
   framingFocus: 'full_body',
-  guides: ['thirds', 'safe'],
+  guides: [],
   savedShots: [],
   activeShotId: null,
   envAnalysis: null,

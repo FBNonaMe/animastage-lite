@@ -135,8 +135,10 @@ function applyPresetToToon(
     mat.map.colorSpace = THREE.SRGBColorSpace;
   }
   if (mat.gradientMap) {
-    mat.gradientMap.colorSpace = THREE.NoColorSpace;
-    mat.gradientMap.needsUpdate = true;
+    if (mat.gradientMap.colorSpace !== THREE.NoColorSpace) {
+      mat.gradientMap.colorSpace = THREE.NoColorSpace;
+      mat.gradientMap.needsUpdate = true;
+    }
   }
 
   const glow = luminousStrength(luminousLevel, preset);

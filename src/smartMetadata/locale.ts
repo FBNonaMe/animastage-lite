@@ -1,6 +1,6 @@
 import type { SmartMetadataLocale } from './types';
 
-const LOCALE_STORAGE_KEY = 'as_app_locale';
+const LOCALE_STORAGE_KEY = 'as_metadata_output_locale';
 
 export const SMART_METADATA_LOCALES: SmartMetadataLocale[] = [
   'en',
@@ -14,12 +14,12 @@ export const SMART_METADATA_LOCALES: SmartMetadataLocale[] = [
 
 export const LOCALE_LABELS: Record<SmartMetadataLocale, string> = {
   en: 'English',
-  ja: '日本語',
-  ru: 'Русский',
-  es: 'Español',
-  fr: 'Français',
-  de: 'Deutsch',
-  pt: 'Português',
+  ja: 'Japanese',
+  ru: 'Russian',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  pt: 'Portuguese',
 };
 
 export function isSmartMetadataLocale(v: string): v is SmartMetadataLocale {
@@ -31,10 +31,6 @@ export function detectAppLocale(): SmartMetadataLocale {
   if (typeof localStorage !== 'undefined') {
     const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
     if (stored && isSmartMetadataLocale(stored)) return stored;
-  }
-  if (typeof navigator !== 'undefined') {
-    const code = navigator.language.slice(0, 2).toLowerCase();
-    if (isSmartMetadataLocale(code)) return code;
   }
   return 'en';
 }
@@ -87,7 +83,7 @@ const UI: Record<SmartMetadataLocale, MetadataUiStrings> = {
   en: {
     panelTitle: 'Video Information',
     platform: 'Platform',
-    language: 'Language',
+    language: 'Caption language',
     titles: 'Title suggestions',
     description: 'Description',
     hashtags: 'Hashtags',

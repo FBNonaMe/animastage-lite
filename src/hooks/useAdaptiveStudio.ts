@@ -1,5 +1,5 @@
 /**
- * Adaptive Studio UI 3.0 — layout + scale resolution for all devices.
+ * Adaptive Studio — layout + scale resolution for all devices.
  */
 import { useEffect, useMemo, useState } from 'react';
 import {

@@ -27,7 +27,7 @@ function collectMeshTextures(mesh: THREE.SkinnedMesh): THREE.Texture[] {
   for (const mat of mats) {
     if (!mat) continue;
     for (const key of TEXTURE_KEYS) {
-      const tex = (mat as Record<string, unknown>)[key];
+      const tex = (mat as unknown as Record<string, unknown>)[key];
       if (tex instanceof THREE.Texture) out.push(tex);
     }
   }

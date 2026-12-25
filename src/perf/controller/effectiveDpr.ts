@@ -6,7 +6,7 @@
  * The ONLY source of render-scale reduction is the perf governor's last-resort
  * tiers, floored at 0.9 (desktop/tablet) / 0.85 (phone).
  */
-import type { CharacterQuality, ViewportFormat } from '../types';
+import type { CharacterQuality, ViewportFormat } from '../../types';
 import {
   getCharacterQualityDpr,
   getCharacterQualityGpu,

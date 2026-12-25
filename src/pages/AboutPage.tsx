@@ -86,7 +86,7 @@ export default function AboutPage({ onStart }: AboutPageProps) {
               </h3>
               <p className="text-sm text-zinc-400 mb-3">
                 The <strong className="text-zinc-300">browser version</strong> — free, open source, runs at{' '}
-                {OFFICIAL_PROJECT.siteUrl}. Includes Android APK for portrait mobile studio.
+                {OFFICIAL_PROJECT.siteUrl}. Also available for Android on Google Play.
               </p>
               <a
                 href={OFFICIAL_PROJECT.liteRepo}

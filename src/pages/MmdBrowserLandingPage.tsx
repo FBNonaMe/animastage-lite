@@ -51,7 +51,7 @@ export default function MmdBrowserLandingPage({ onStart, onStartDemo, onStartDem
         </h1>
         <p className="text-zinc-400 leading-relaxed mb-8 max-w-2xl">
           The official <strong className="text-zinc-200">MMD browser</strong> studio at {SITE_URL}. WebGL rendering,
-          WASM Bullet physics, PMX/VMD workflow — the same engine as our Android APK, tuned for desktop and mobile
+          WASM Bullet physics, PMX/VMD workflow — the same engine as our Android app, tuned for desktop and mobile
           browsers.
         </p>
         <div className="flex flex-wrap gap-3 mb-12">
@@ -88,7 +88,7 @@ export default function MmdBrowserLandingPage({ onStart, onStartDemo, onStartDem
         <h2 className="text-2xl font-bold text-white mb-3">Also available</h2>
         <p className="text-sm text-zinc-500 mb-8">
           <a href="/mmd-android" className="text-cyan-400 hover:text-cyan-300">
-            MMD Android APK
+            MMD Android app
           </a>
           {' · '}
           <a href="/mmd-online" className="text-cyan-400 hover:text-cyan-300">

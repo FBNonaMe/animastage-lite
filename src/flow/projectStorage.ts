@@ -24,4 +24,4 @@ export function applyProjectToState(prev: AppState, project: AnimaStageScene): A
   return deserializeScene(prev, project);
 }
 
-export { hasStoredScene };
+export { hasStoredScene } from '../product/scene/storage';

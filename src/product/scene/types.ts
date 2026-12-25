@@ -46,6 +46,7 @@ export interface AnimaStageModelEntry {
   position: [number, number, number];
   rotation: [number, number, number];
   scale: number;
+  visible?: boolean;
   keyframes: AppState['models'][0]['keyframes'];
   morphs: AppState['models'][0]['morphs'];
   bones: AppState['models'][0]['bones'];
@@ -59,6 +60,9 @@ export interface AnimaStageMotionEntry {
   vmdFileNames: string[];
   activeVmdIndex: number;
   timeOffset: number;
+  enabled?: boolean;
+  speed?: number;
+  loop?: boolean;
 }
 
 export interface AnimaStageCameraBlock {
@@ -78,6 +82,7 @@ export interface AnimaStageFxBlock {
 }
 
 export interface AnimaStageSettingsBlock {
+  review?: AppState["review"];
   aspect: ViewportFormat;
   quality: QualityMode;
   physicsMode: PhysicsMode;

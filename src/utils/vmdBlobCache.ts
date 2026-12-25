@@ -4,7 +4,26 @@
  * motion blobs — if the browser had dropped them, playback failed.
  */
 
-const vmdBufferCache = new Map<string, ArrayBuffer>();
+// Keep the original file for remounts. Read only the selected motion into JS memory.
+const vmdBufferCache = new Map<string, Blob | ArrayBuffer>();
+const maxBytes = 64 * 1024 ** 2;
+const size = (value: Blob | ArrayBuffer) => value instanceof ArrayBuffer ? value.byteLength : value.size;
+function remember(key: string, value: ArrayBuffer | Blob) {
+  vmdBufferCache.delete(key);
+  if (size(value) > maxBytes) return;
+  vmdBufferCache.set(key, value);
+  let total = 0;
+  for (const item of vmdBufferCache.values()) total += size(item);
+  for (const [id, item] of vmdBufferCache) {
+    if (total <= maxBytes && vmdBufferCache.size <= 32) break;
+    total -= size(item);
+    vmdBufferCache.delete(id);
+  }
+}
+
+export function cacheVmdFile(url: string, file: File) {
+  remember(normalizeKey(url), file);
+}
 
 function normalizeKey(url: string): string {
   if (!url) return '';
@@ -18,18 +37,21 @@ function normalizeKey(url: string): string {
 
 export function cacheVmdArrayBuffer(url: string, buffer: ArrayBuffer): void {
   if (!url || !buffer) return;
-  vmdBufferCache.set(normalizeKey(url), buffer.slice(0));
+  remember(normalizeKey(url), buffer);
 }
 
 export function peekVmdArrayBuffer(url: string): ArrayBuffer | null {
   const hit = vmdBufferCache.get(normalizeKey(url));
-  return hit ? hit.slice(0) : null;
+  return hit instanceof ArrayBuffer ? hit.slice(0) : null;
 }
 
 export async function fetchVmdArrayBuffer(url: string): Promise<ArrayBuffer> {
   const normalized = normalizeKey(url);
-  const cached = peekVmdArrayBuffer(normalized);
-  if (cached) return cached;
+  const cached = vmdBufferCache.get(normalized);
+  if (cached) {
+    remember(normalized, cached);
+    return cached instanceof ArrayBuffer ? cached : cached.arrayBuffer();
+  }
 
   try {
     const res = await fetch(normalized);

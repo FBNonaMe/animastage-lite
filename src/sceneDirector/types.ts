@@ -1,4 +1,4 @@
-import type { Studio3PanelId } from '../uiVersions/studio3/workspaceLayout';
+import type { StudioPanelId } from '../studio/panels/panelIds';
 
 export type SceneDirectorTab = 'cast' | 'clips' | 'music' | 'scene';
 
@@ -57,7 +57,7 @@ export const DEFAULT_SCENE_DIRECTOR: SceneDirectorState = {
 
 /** Quick links from Director → existing Studio 3 panels. */
 export const SCENE_DIRECTOR_PANEL_LINKS: Array<{
-  id: Studio3PanelId;
+  id: StudioPanelId;
   label: string;
   hint: string;
 }> = [

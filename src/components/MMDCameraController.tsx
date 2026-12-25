@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { getOrbitSpeed, SPEED_EVENT } from '../camera/previewNavigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -44,7 +45,6 @@ import {
 import { constrainToSafeVolume } from '../product/vcs/camera/safeVolume';
 import type { CharacterProfile } from '../product/vcs/types';
 import {
-  cinemaOrbitDamping,
   cinemaPlaybackDamp,
   DEFAULT_CINEMA_CAMERA_MOTION,
 } from '../cinematicRender/cinemaCamera';
@@ -134,7 +134,15 @@ function MMDCameraControllerInner({
   vcsProfile = null,
   cinematicEvalOpts,
 }: MMDCameraControllerProps) {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
+  const [speed, setSpeed] = useState(getOrbitSpeed);
+  const pivot = useRef(DEFAULT_ORBIT_TARGET.clone());
+  const panLimit = useRef(18);
+  useEffect(() => {
+    const change = (event: Event) => setSpeed((event as CustomEvent<number>).detail);
+    window.addEventListener(SPEED_EVENT, change);
+    return () => window.removeEventListener(SPEED_EVENT, change);
+  }, []);
   const perspectiveCamera = camera as THREE.PerspectiveCamera;
   const cameraFollow = useCameraFollowOptional();
 
@@ -333,6 +341,20 @@ function MMDCameraControllerInner({
 
   const flyTo = useCallback(
     (snapshot: CameraSnapshot) => {
+      if (![...snapshot.target, ...snapshot.position, snapshot.fov].every(Number.isFinite)) return;
+      const controls = orbitRef.current;
+      if (controls) {
+        // Flush any remaining damping/pan momentum before setting a new pose.
+        controls.enableDamping = false;
+        controls.update();
+        controls.enableDamping = true;
+        pivot.current.fromArray(snapshot.target);
+        const distance = pivot.current.distanceTo(new THREE.Vector3(...snapshot.position));
+        controls.minDistance = Math.min(1.5, distance * 0.08);
+        controls.maxDistance = Math.max(60, distance * 3);
+        panLimit.current = Math.max(1, distance * 0.55);
+        perspectiveCamera.far = Math.max(2000, distance * 6);
+      }
       applyCameraSnapshot(perspectiveCamera, snapshot);
       smoothPosition.current.set(snapshot.position[0], snapshot.position[1], snapshot.position[2]);
       smoothTarget.current.set(snapshot.target[0], snapshot.target[1], snapshot.target[2]);
@@ -340,9 +362,10 @@ function MMDCameraControllerInner({
         syncOrbitFromCamera(perspectiveCamera, orbitRef.current.target, DEFAULT_ORBIT_TARGET);
         orbitRef.current.target.set(snapshot.target[0], snapshot.target[1], snapshot.target[2]);
         orbitRef.current.update();
+        invalidate();
       }
     },
-    [perspectiveCamera]
+    [perspectiveCamera, invalidate]
   );
 
   useEffect(() => {
@@ -437,6 +460,20 @@ function MMDCameraControllerInner({
     const helper = helperRef.current as CameraHelperWithObjects | null;
 
     if (mode === 'free') {
+      if (orbit && !capturing) {
+        if (!Number.isFinite(orbit.target.lengthSq()) || !isCameraPoseValid(perspectiveCamera)) {
+          orbit.target.copy(pivot.current);
+          perspectiveCamera.position.copy(pivot.current).add(new THREE.Vector3(0, 3, 32));
+          perspectiveCamera.fov = 42;
+          perspectiveCamera.updateProjectionMatrix();
+          orbit.update();
+        } else if (orbit.target.distanceToSquared(pivot.current) > panLimit.current ** 2) {
+          const delta = _headScratch.copy(orbit.target).sub(pivot.current);
+          delta.multiplyScalar(1 - panLimit.current / delta.length());
+          orbit.target.sub(delta);
+          perspectiveCamera.position.sub(delta);
+        }
+      }
       if (helper) helper.enable('cameraAnimation', false);
       return;
     }
@@ -613,10 +650,15 @@ function MMDCameraControllerInner({
       makeDefault
       enabled={orbitEnabled}
       enableDamping
-      dampingFactor={cinemaOrbitDamping(DEFAULT_CINEMA_CAMERA_MOTION.weight)}
+      dampingFactor={0.19}
+      rotateSpeed={speed * 0.6}
+      panSpeed={speed * 0.78}
+      zoomSpeed={speed * 0.94}
+      minPolarAngle={0.01}
+      maxPolarAngle={Math.PI - 0.06}
       // Do NOT pass a fresh `target={[...]}` every render — React remounts of
       // parent state (e.g. starting MP4) would snap the orbit back to default.
-      minDistance={2}
+      minDistance={1.5}
       maxDistance={120}
       enableRotate
       enableZoom

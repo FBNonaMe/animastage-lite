@@ -23,7 +23,7 @@ export interface EnvironmentStudioPanelProps {
   onPatchDynamicSky: (patch: Partial<DynamicSkyState>) => void;
   onApplyEnvironment: (args: {
     dynamicSky: DynamicSkyState;
-    sceneComposer: Partial<SceneComposerState> & {
+    sceneComposer: Partial<Omit<SceneComposerState, 'lights'>> & {
       lights?: Partial<SceneComposerState['lights']>;
     };
     visualFx: Partial<VisualFxSettings>;
@@ -211,7 +211,7 @@ export default function EnvironmentStudioPanel({
             disabled={!dynamicSky.enabled}
             onChange={(e) => {
               const fogOverride = Number(e.target.value);
-              const next = { ...dynamicSky, fogOverride, presetId: null as const };
+              const next = { ...dynamicSky, fogOverride, presetId: null };
               onPatchDynamicSky(next);
               if (!next.enabled) return;
               const look = resolveDynamicSkyLook(next);

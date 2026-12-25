@@ -201,6 +201,9 @@ export function patchMaterialBoxProjection(
   material.userData.bpKindScale = KIND_INTENSITY[kind] * kindScale;
   material.envMapIntensity = Math.max(material.envMapIntensity ?? 1, 0.85);
 
+  // Three already keys by maps, skinning, lights and defines. Uniform values
+  // belong to the material and do not require a new program for every PMX group.
+  const baseProgram = material.customProgramCacheKey();
   const prevCompile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     prevCompile?.call(material, shader, renderer);
@@ -229,7 +232,7 @@ bpWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`
     material.userData.bpShader = shader;
   };
 
-  material.customProgramCacheKey = () => `${(material as THREE.Material).uuid}-iboxproj-v2`;
+  material.customProgramCacheKey = () => `${baseProgram}-iboxproj-v2`;
   material.needsUpdate = true;
 }
 

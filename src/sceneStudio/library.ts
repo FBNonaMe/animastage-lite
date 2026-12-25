@@ -209,6 +209,7 @@ export const BUILTIN_SCENE_FX: SceneFxDefinition[] = [
     name: 'Eye Glow',
     description: 'Emissive eye highlight for dramatic close-ups.',
     category: 'character',
+    mount: 'character',
     tags: ['eyes', 'glow', 'anime'],
     requires: { character: true },
     runtimeEffectId: 'character.aura',

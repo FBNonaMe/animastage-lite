@@ -18,6 +18,6 @@ export function PerfFrameEnd() {
   useFrame(() => {
     endCpuPhaseTiming();
     endRenderFrame();
-  }, 999);
+  });
   return null;
 }

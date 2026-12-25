@@ -76,13 +76,25 @@ const HISTORY_MAX = 5;
 export function autosaveProjectJson(json: string): void {
   try {
     localStorage.setItem(AUTOSAVE_KEY, json);
-    const raw = localStorage.getItem(HISTORY_KEY);
-    const hist: string[] = raw ? (JSON.parse(raw) as string[]) : [];
-    hist.unshift(json);
-    while (hist.length > HISTORY_MAX) hist.pop();
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(hist));
+    rememberProjectJson(json);
   } catch {
     /* quota / private mode */
+  }
+}
+
+export function rememberProjectJson(json: string): void {
+  // Keep the primary save independent of the optional history quota.
+  if (json.length > 1_000_000) return;
+  const entries = [json, ...listAutosaveHistory().filter(raw => raw !== json)].slice(0, HISTORY_MAX);
+  while (entries.length) {
+    const history = JSON.stringify(entries);
+    if (history.length <= 1_500_000) {
+      try {
+        localStorage.setItem(HISTORY_KEY, history);
+        return;
+      } catch { /* retry without the oldest version */ }
+    }
+    entries.pop();
   }
 }
 
@@ -97,7 +109,8 @@ export function loadAutosaveJson(): string | null {
 export function listAutosaveHistory(): string[] {
   try {
     const raw = localStorage.getItem(HISTORY_KEY);
-    return raw ? (JSON.parse(raw) as string[]) : [];
+    const values: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(values) ? values.filter(x => typeof x === 'string').slice(0, HISTORY_MAX) : [];
   } catch {
     return [];
   }

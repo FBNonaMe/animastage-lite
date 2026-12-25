@@ -1,25 +1,7 @@
-import type { StudioEntryFlow, StudioUiMode } from './types';
+import type { StudioEntryFlow } from './types';
 
-const UI_MODE_KEY = 'as_ui_mode';
 const BRIDGE_DISMISSED_KEY = 'as_demo_bridge_dismissed';
 const WATERMARK_PREF_KEY = 'as_export_watermark';
-
-export function loadUiMode(): StudioUiMode {
-  try {
-    const v = localStorage.getItem(UI_MODE_KEY);
-    return v === 'pro' ? 'pro' : 'beginner';
-  } catch {
-    return 'beginner';
-  }
-}
-
-export function saveUiMode(mode: StudioUiMode): void {
-  try {
-    localStorage.setItem(UI_MODE_KEY, mode);
-  } catch {
-    /* ignore */
-  }
-}
 
 export function isDemoBridgeDismissed(): boolean {
   try {

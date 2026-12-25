@@ -180,7 +180,10 @@ export function patchPhysicsDebugHelperForVisualScale(
       const child = debugRoot.children[i];
       if (!rb || !child) continue;
 
-      const tr = rb.getCenterOfMassTransform();
+      type Vector = { x(): number; y(): number; z(): number };
+      const body = rb as { getCenterOfMassTransform?(): { getOrigin(): Vector; getRotation(): Vector & { w(): number } } };
+      if (!body.getCenterOfMassTransform) continue;
+      const tr = body.getCenterOfMassTransform();
       const origin = tr.getOrigin();
       const rotation = tr.getRotation();
 

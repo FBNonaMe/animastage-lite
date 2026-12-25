@@ -26,6 +26,8 @@ export type StylePackFxConfig = Partial<
     | 'toneExposure'
     | 'ssaoEnabled'
     | 'ssaoIntensity'
+    | 'postFxStackEnabled'
+    | 'godRaysDensity'
     | 'godRaysEnabled'
     | 'smaaEnabled'
     | 'materialDetailing'

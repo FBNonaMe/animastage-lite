@@ -1,3 +1,4 @@
+import type { TimelineKeyframe } from '../types';
 import * as THREE from 'three';
 import { MMDAnimationHelper, MMDLoader } from 'three-stdlib';
 import '../utils/mmdCharsetPatch';
@@ -22,7 +23,6 @@ import {
   evaluateTimelineAtFrame,
   getDefaultLiveValues,
   snapshotMmdRestPose,
-  type TimelineKeyframe,
   type TimelineLiveValues,
 } from '../components/TimelineLogic';
 

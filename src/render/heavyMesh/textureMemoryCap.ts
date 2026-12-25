@@ -135,6 +135,8 @@ export async function capMaterialTextureResolutionAsync(
         if (!img?.width || !img.height) continue;
         if (img.width <= maxSize && img.height <= maxSize) continue;
         try {
+          if (!(img instanceof HTMLImageElement || img instanceof HTMLCanvasElement ||
+              (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap))) continue;
           const resized = await resizeTextureSourceAsync(img, maxSize);
           tex.image = resized;
           tex.needsUpdate = true;

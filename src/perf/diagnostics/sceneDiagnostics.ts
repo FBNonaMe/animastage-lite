@@ -75,7 +75,7 @@ export function analyzeScenePerformance(appState: AppState): PerfDiagnostics {
     });
   }
 
-  if (appState.characterQuality === 'ultra' || appState.characterQuality === 'high') {
+  if (appState.characterQuality === 'uhd4k' || appState.characterQuality === 'hd') {
     items.push({
       id: 'quality',
       cause: `Character quality: ${appState.characterQuality}`,

@@ -140,6 +140,9 @@ export function patchMaterialSilhouettePom(
     material.depthWrite = true;
   }
 
+  // Three already keys by maps, skinning, lights and defines. Uniform values
+  // belong to the material and do not require a new program for every PMX group.
+  const baseProgram = material.customProgramCacheKey();
   const prevCompile = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     prevCompile?.call(material, shader, renderer);
@@ -254,7 +257,7 @@ if ( asrpEnabled > 0.5 && asrpSilhouette > 0.5 ) {
   };
 
   material.customProgramCacheKey = () =>
-    `${material.uuid}-spom-v2-${profile.kind}-${quality.tier}`;
+    `${baseProgram}-spom-v2`;
   material.needsUpdate = true;
 }
 

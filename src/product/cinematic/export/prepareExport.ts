@@ -42,7 +42,11 @@ export function prepareCinematicExport(
         manualCameraLock: keepManualLock || keepFreeCam,
       },
       sceneComposer: look.sceneComposer
-        ? { ...appState.sceneComposer, ...look.sceneComposer }
+        ? {
+            ...appState.sceneComposer, ...look.sceneComposer,
+            lights: { ...appState.sceneComposer.lights, ...look.sceneComposer.lights },
+            effectLevels: { ...appState.sceneComposer.effectLevels, ...look.sceneComposer.effectLevels },
+          }
         : appState.sceneComposer,
       rtxModeEnabled: look.rtxModeEnabled ?? appState.rtxModeEnabled,
       characterQuality: look.characterQuality ?? appState.characterQuality,

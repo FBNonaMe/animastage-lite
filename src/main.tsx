@@ -23,7 +23,7 @@ scheduleAmmo(() => {
   });
 });
 import './utils/mmdCharsetPatch';
-import { bootstrapNativeRoute } from './native/nativeStudioBootstrap';
+import { bootstrapNativeRoute, isNativeStudioBoot } from './native/nativeStudioBootstrap';
 import { initNativeShell } from './native/initNativeShell';
 import RootRouter from './RootRouter.tsx';
 import RootErrorBoundary from './RootErrorBoundary.tsx';
@@ -31,6 +31,14 @@ import './index.css';
 
 bootstrapNativeRoute();
 void initNativeShell();
+
+// A slow or offline connection must never hold up Android's first paint.
+if (!isNativeStudioBoot()) {
+  const fonts = document.createElement('link');
+  fonts.rel = 'stylesheet';
+  fonts.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap';
+  document.head.appendChild(fonts);
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

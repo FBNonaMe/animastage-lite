@@ -7,6 +7,8 @@ import {
   HelpCircle as QuestionIcon,
 } from 'lucide-react';
 import { processImportedAssets } from '../utils/assetImport';
+import { isNativeApp } from '../utils/platform';
+import { getFilesAsync } from '../utils/mmdFiles';
 import type { ProcessedMMDFiles, ProcessedVmdFiles } from '../utils/mmdFiles';
 
 interface FileUploaderProps {
@@ -24,7 +26,7 @@ export default function FileUploader({
   onAttachVmd,
   onInstallStylePack,
 }: FileUploaderProps) {
-  const [activeTab, setActiveTab] = useState<'folder' | 'zip'>('folder');
+  const [activeTab, setActiveTab] = useState<'folder' | 'zip'>('zip');
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export default function FileUploader({
     onModelLoaded(models.length === 1 ? models[0]! : models);
   };
 
-  const runImport = async (files: File[], zipSource?: File) => {
+  const runImport = async (files: File[]) => {
     setLoading(true);
     setError(null);
     setSuccess(null);
@@ -109,11 +111,6 @@ export default function FileUploader({
     await runImport(Array.from(files));
   };
 
-  const processZipFile = async (file: File) => {
-    if (!file) return;
-    await runImport([file], file);
-  };
-
   const handleDragOver = (e: DragEvent) => {
     e.preventDefault();
     setDragging(true);
@@ -121,22 +118,16 @@ export default function FileUploader({
 
   const handleDragLeave = () => setDragging(false);
 
-  const handleDrop = (e: DragEvent) => {
+  const handleDrop = async (e: DragEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     setDragging(false);
-
-    if (!e.dataTransfer.files?.length) return;
-
-    const file = e.dataTransfer.files[0];
-    if (!file) return;
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-    if (ext === 'zip') {
-      setActiveTab('zip');
-      void processZipFile(file);
-    } else if (['fbx', 'glb', 'gltf', 'obj'].includes(ext)) {
-      void runImport([file]);
-    } else {
-      setError("To upload an uncompressed folder, use 'Choose Folder' for browser directory selection.");
+    if (loading) return;
+    try {
+      const files = await getFilesAsync(e.dataTransfer);
+      if (files.length) await runImport(files);
+    } catch {
+      setError('Unable to read the dropped folder. Choose the files or use ZIP.');
     }
   };
 
@@ -159,7 +150,7 @@ export default function FileUploader({
           }`}
         >
           <FolderOpen className="w-3.5 h-3.5" />
-          Directory Folder
+          Folder
         </button>
         <button
           type="button"
@@ -174,7 +165,7 @@ export default function FileUploader({
           }`}
         >
           <UploadCloud className="w-3.5 h-3.5" />
-          ZIP Archive
+          PMX / Files / ZIP
         </button>
       </div>
 
@@ -188,6 +179,7 @@ export default function FileUploader({
             : 'border-zinc-600 bg-[#0e1218] hover:border-zinc-500 hover:bg-[#141a22]'
         }`}
         onClick={() => {
+          if (loading) return;
           if (activeTab === 'folder') folderInputRef.current?.click();
           else zipInputRef.current?.click();
         }}
@@ -196,22 +188,16 @@ export default function FileUploader({
           type="file"
           ref={folderInputRef}
           className="hidden"
-          onChange={(e) => void processFolderFiles(e.target.files)}
+          onChange={(e) => { void processFolderFiles(e.target.files); e.target.value = ''; }}
           {...({ webkitdirectory: '', directory: '', multiple: true } as React.InputHTMLAttributes<HTMLInputElement>)}
         />
         <input
           type="file"
           ref={zipInputRef}
           className="hidden"
-          accept=".zip,application/zip,application/x-zip-compressed,.fbx,.glb,.gltf,.vrm,.obj,model/gltf-binary,model/gltf+json"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
-            if (ext === 'zip') void processZipFile(f);
-            else if (['fbx', 'glb', 'gltf', 'vrm', 'obj'].includes(ext)) void runImport([f]);
-            e.target.value = '';
-          }}
+          multiple
+          accept={isNativeApp() ? undefined : '.pmx,.pmd,.vmd,.zip,.fx,.fxh,.fxsub,.fbx,.glb,.gltf,.vrm,.obj,.bin,.mtl,.png,.jpg,.jpeg,.bmp,.tga,.dds,.sph,.spa,.webp,application/zip'}
+          onChange={(e) => { void processFolderFiles(e.target.files); e.target.value = ''; }}
         />
 
         {loading ? (
@@ -230,12 +216,12 @@ export default function FileUploader({
             </div>
             <div className="space-y-1">
               <p className="text-[11px] font-bold text-zinc-100">
-                {activeTab === 'folder' ? 'Choose model directory' : 'Select .ZIP archive'}
+                {activeTab === 'folder' ? 'Choose model directory' : 'Choose PMX, PMD, VMD or ZIP'}
               </p>
               <p className="text-[9px] text-zinc-500 font-medium leading-tight">
                 {activeTab === 'folder'
                   ? 'Folder: .pmx .pmd .fbx .glb .gltf .obj + textures (.png .jpg .tga …)'
-                  : 'ZIP or single .fbx/.glb/.gltf/.obj — bundle with all textures (Sketchfab-style)'}
+                  : 'Select the model with its textures or use a ZIP to preserve subfolders.'}
               </p>
             </div>
           </div>

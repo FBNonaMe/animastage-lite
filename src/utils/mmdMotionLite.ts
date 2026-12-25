@@ -1,3 +1,4 @@
+import { countMeshRigidBodies } from '../physics/physicsEligibility';
 /**
  * Lite port of mmd-character-motion.js helpers (animation install, opacity, twist freeze).
  * Heavy paths (bone explorer, capture, full physics dispose) stay in MMDModelWrapper.
@@ -154,8 +155,8 @@ export function replaceMeshAnimation(
   const action = objects.mixer.clipAction(clip);
   action.reset();
   action.play();
-  objects.activeClip = clip;
   clearAnimMixerState(helper, mesh);
+  objects.activeClip = clip;
   return true;
 }
 
@@ -206,7 +207,7 @@ export function installMeshAnimation(
     getPhysicsAddParams(physicsEnabled, mmdPhysicsSettings, {
       animation: clip,
       animationWarmup: false,
-    }) as Parameters<MMDAnimationHelper['add']>[1]
+    }, countMeshRigidBodies(mesh)) as Parameters<MMDAnimationHelper['add']>[1]
   );
   applyIkFixOnly(mesh, helper);
   const meshState = getAnimHelperObjects(helper, mesh);

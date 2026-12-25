@@ -51,7 +51,7 @@ export function qualitySkySegments(q: DynamicSkyQuality): number {
 }
 
 export interface DynamicSkyApplyResult {
-  sceneComposer: Partial<SceneComposerState> & {
+  sceneComposer: Partial<Omit<SceneComposerState, 'lights'>> & {
     lights: Partial<SceneComposerState['lights']>;
   };
   visualFx: Partial<VisualFxSettings>;

@@ -216,7 +216,7 @@ export default function ShaderGalleryPanel({ visualStyles, developerMode = false
               key={styleId}
               label={tile.name}
               swatch={tile.swatch}
-              previewUrl={tile.previewUrl}
+              previewUrl={'previewUrl' in tile ? tile.previewUrl : undefined}
               title={tile.description ?? tile.name}
               active={activeStyleId === styleId}
               favorite={extras.favorites.includes(styleId)}

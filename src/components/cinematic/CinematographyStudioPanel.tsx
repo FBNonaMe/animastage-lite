@@ -212,8 +212,7 @@ export default function CinematographyStudioPanel({
         {tab === 'overview' && (
           <div className="space-y-3">
             <p className="text-[10px] text-zinc-400 leading-relaxed">
-              Все модули Virtual Cinematography System. Зелёный = активен. Нажми на модуль, чтобы
-              перейти к настройкам.
+              Active camera modules are green. Select a module to open its settings.
             </p>
             <div className="grid grid-cols-1 gap-1">
               {MODULES.map((m) => (
@@ -259,7 +258,7 @@ export default function CinematographyStudioPanel({
                 />
               </div>
               <p className="text-[9px] text-zinc-500 mt-1">
-                Голубой ромб = камера, розовая сфера = точка взгляда. ЛКМ орбита, колесо зум.
+                The blue diamond marks the camera and the pink sphere marks its target. Drag to orbit. Scroll to zoom.
               </p>
             </Section>
 

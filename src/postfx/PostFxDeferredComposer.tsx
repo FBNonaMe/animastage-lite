@@ -1,5 +1,5 @@
 import { EffectComposer } from '@react-three/postprocessing';
-import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { isWebGlContextReady } from './isWebGlContextReady';
 import { usePostFxGlReady } from './usePostFxGlReady';
@@ -130,7 +130,7 @@ export default function PostFxDeferredComposer({
       multisampling={multisampling}
       enableNormalPass={enableNormalPass}
     >
-      {Children.toArray(children).filter(Boolean)}
+      {Children.toArray(children).filter(isValidElement)}
     </EffectComposer>
   );
 }

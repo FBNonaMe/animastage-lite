@@ -1,5 +1,5 @@
 /**
- * What's New showcase — AnimaStage Lite 1.4 / UI 3.0 Studio.
+ * What's New showcase — AnimaStage Lite 1.5.1.
  */
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -27,15 +27,15 @@ export interface WhatsNewFeature {
 
 export const WHATS_NEW_FEATURES: WhatsNewFeature[] = [
   {
-    id: 'ui3',
+    id: 'playback',
     icon: LayoutDashboard,
-    eyebrow: 'UI 3.0 Studio',
-    title: 'Cinematic shell redesign',
-    desc: 'New layout built for production — Scene Studio on the left, FX inspector on the right, multi-tab timeline below, and a live performance HUD in the viewport.',
+    eyebrow: 'Playback tools',
+    title: 'Fine-tune a motion',
+    desc: 'Step through a performance one frame at a time. Mark poses, isolate a section and slow it down to check the timing.',
     bullets: [
-      'Aspect ratios: 16:9, 9:16, 1:1, 4:3, 21:9',
-      'Showcase Orbit + Wave camera mode',
-      'Dopesheet, Curves, Effects timeline tabs',
+      'Loop a range or play it once',
+      'Save and recall up to 24 camera views per project',
+      'Find tools with Ctrl + K and pin your favorites',
     ],
     accent: 'cyan',
   },
@@ -115,8 +115,8 @@ export const WHATS_NEW_FEATURES: WhatsNewFeature[] = [
     icon: Sparkles,
     eyebrow: 'AI · Sky · Android',
     title: 'OpenRouter + Dynamic Sky + phone dock',
-    desc: 'OpenRouter AI with free-model catalog, continuous 24h Dynamic Sky, and a CapCut-style Android bottom dock for Shorts-first editing.',
-    bullets: ['OpenRouter — free models, connection test', 'Environment Studio time & weather', 'Android v1.4 · targetSdk 36 · portrait 9:16'],
+    desc: 'OpenRouter AI with free-model catalog, continuous 24h Dynamic Sky, and adaptive controls for phones and tablets.',
+    bullets: ['OpenRouter — free models, connection test', 'Environment Studio time & weather', 'Android v1.5 · portrait and landscape'],
     accent: 'violet',
   },
 ];
@@ -141,7 +141,7 @@ export default function WhatsNewSection({ onOpenStudio }: WhatsNewSectionProps) 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 relative">
         <div className="text-center mb-12 md:mb-14">
           <p className="text-xs font-bold uppercase tracking-widest text-cyan-400/90 mb-3">
-            New in 1.4 · UI 3.0 Studio
+            Studio 1.5 · Web and Android
           </p>
           <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl text-white mb-4 tracking-tight">
             Built for cinematic MMD production
@@ -190,7 +190,7 @@ export default function WhatsNewSection({ onOpenStudio }: WhatsNewSectionProps) 
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-400 hover:from-cyan-400 hover:to-teal-300 text-zinc-950 font-bold text-sm sm:text-base px-7 py-3.5 shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
           >
             <Wand2 className="w-4 h-4" />
-            Open UI 3.0 Studio
+            Open Studio
           </button>
           <p className="text-[11px] text-zinc-600 mt-3 m-0">
             Scene Studio → FX → Timeline · Path Tracer Lab in FX panel

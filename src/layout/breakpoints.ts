@@ -1,5 +1,5 @@
 /**
- * Adaptive Studio UI 3.0 — breakpoint tokens for all device classes.
+ * Adaptive Studio — breakpoint tokens for all device classes.
  * Keeps legacy MQ aliases used by useStudioLayout.
  */
 export const BP = {

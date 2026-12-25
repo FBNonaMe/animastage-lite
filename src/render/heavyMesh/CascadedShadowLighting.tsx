@@ -75,7 +75,7 @@ export default function CascadedShadowLighting({
     });
 
     csm.update();
-  }, 1);
+  });
 
   return null;
 }

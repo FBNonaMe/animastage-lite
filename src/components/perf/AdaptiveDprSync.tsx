@@ -15,6 +15,8 @@ interface AdaptiveDprSyncProps {
   characterQuality: CharacterQuality;
   viewportFormat: ViewportFormat;
   portraitLite?: boolean;
+  previewPlaying?: boolean;
+  software?: boolean;
   rtxEnabled?: boolean;
   templateMotion?: boolean;
   /** Hard cap while LIVE MediaRecorder is running. */
@@ -30,6 +32,8 @@ export function AdaptiveDprSync({
   characterQuality,
   viewportFormat,
   portraitLite = false,
+  previewPlaying = false,
+  software = false,
   rtxEnabled = false,
   templateMotion = false,
   liveRecordingCap,
@@ -38,7 +42,10 @@ export function AdaptiveDprSync({
   const lastApplied = useRef(-1);
   const lastChangeMs = useRef(0);
 
-  useFrame(() => {
+  const slowFrames = useRef(0);
+  const downscaled = useRef(false);
+
+  useFrame((_, elapsed) => {
     const dprSpec = resolveEffectiveCanvasDpr(characterQuality, viewportFormat);
     const target =
       typeof dprSpec === 'number'
@@ -50,6 +57,19 @@ export function AdaptiveDprSync({
     if (liveRecordingCap != null && liveRecordingCap > 0) {
       capped = Math.min(capped, liveRecordingCap);
     }
+
+    // Allow a single preview-only reduction after sustained slow frames.
+    // Restore immediately on pause / recording, even with a demand frame loop.
+    const previous = downscaled.current;
+    if (!previewPlaying) {
+      slowFrames.current = 0;
+      downscaled.current = false;
+    } else if (!previous) {
+      slowFrames.current = elapsed > 1/18 ? slowFrames.current + 1 : 0;
+      downscaled.current = slowFrames.current >= 5;
+    }
+    if (downscaled.current) capped = Math.min(capped, software ? 0.72 : 0.9);
+    if (previous !== downscaled.current) lastApplied.current = -1;
 
     // First frame — apply immediately so the canvas starts at the right resolution.
     if (lastApplied.current <= 0) {

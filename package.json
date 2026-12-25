@@ -2,7 +2,7 @@
   "name": "animastage-lite",
   "description": "AnimaStage Lite — browser MMD studio (WebMMD): VMD, Bullet physics, RTX Lite FX, MP4/Shorts export.",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.5.1",
   "type": "module",
   "scripts": {
     "postinstall": "node scripts/patch-fbx-loader.mjs",
@@ -58,6 +58,7 @@
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/three": "^0.184.1",
+    "@webgpu/types": "^0.1.74",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.25.0",
     "tailwindcss": "^4.1.14",

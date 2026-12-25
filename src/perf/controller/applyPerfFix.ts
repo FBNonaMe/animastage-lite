@@ -19,7 +19,7 @@ export function buildPerfFixPatch(appState: AppState): PerfFixResult {
     physicsMode: appState.physicsMode === 'anytime' ? 'playtime' : appState.physicsMode,
     rtxModeEnabled: false,
     characterQuality:
-      appState.characterQuality === 'ultra' ? 'high' : appState.characterQuality,
+      appState.characterQuality === 'uhd4k' ? 'hd' : appState.characterQuality,
     visualFx: {
       ...appState.visualFx,
       bloomEnabled: false,

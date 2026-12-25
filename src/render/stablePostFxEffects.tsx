@@ -55,8 +55,8 @@ export function StableBloomEffect({
   useFrame(() => {
     effect.intensity = postFxLive.bloomIntensity * intensityMul;
     effect.luminanceMaterial.threshold = postFxLive.bloomThreshold;
-    effect.radius = postFxLive.bloomRadius;
-    effect.enabled = rtxBloom || postFxLive.bloomEnabled;
+    effect.mipmapBlurPass.radius = postFxLive.bloomRadius;
+    effect.blendMode.opacity.value = (rtxBloom || postFxLive.bloomEnabled) ? 1 : 0;
   });
 
   useEffect(() => () => effect.dispose(), [effect]);
@@ -92,7 +92,7 @@ export function StableDepthOfFieldEffect({
     effect.cocMaterial.uniforms.focalLength.value = postFxLive.dofFocalLength;
     effect.bokehScale = postFxLive.dofBokehScale;
     effect.target.copy(target);
-    effect.enabled = postFxLive.dofEnabled;
+    effect.blendMode.opacity.value = (postFxLive.dofEnabled) ? 1 : 0;
   });
 
   useEffect(() => () => effect.dispose(), [effect]);
@@ -117,7 +117,7 @@ export function StableVignetteEffect() {
       ? postFxLive.vignetteIntensity * 0.85
       : 0;
     effect.darkness = opacity;
-    effect.enabled = postFxLive.vignetteEnabled && opacity > 0.01;
+    effect.blendMode.opacity.value = (postFxLive.vignetteEnabled && opacity > 0.01) ? 1 : 0;
   });
 
   useEffect(() => () => effect.dispose(), [effect]);
@@ -142,7 +142,7 @@ export function StableChromaticAberrationEffect() {
     const v = postFxLive.chromaticAberration;
     offset.set(v, v);
     effect.offset = offset;
-    effect.enabled = v > 0.0001;
+    effect.blendMode.opacity.value = (v > 0.0001) ? 1 : 0;
   });
 
   useEffect(() => () => effect.dispose(), [effect]);

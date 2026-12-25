@@ -131,11 +131,6 @@ export type HeavyMeshOptimizeOptions = {
   skipVertexCache?: boolean;
 };
 
-export type ModerateMeshOptimizeOptions = {
-  skipTextureCap?: boolean;
-  skipVertexCache?: boolean;
-};
-
 export function applyHeavyMeshOptimizations(
   sourceMesh: THREE.SkinnedMesh,
   onProgress?: (message: string) => void,

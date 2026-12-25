@@ -64,6 +64,7 @@ export function getSpawnPositionForImport(
   const onStage = batchHasStage(existing, batch, indexInBatch);
 
   if (kind === 'character') {
+    if (!existing.length && batch.length === 1) return { x: 0, y: 0, z: 0 };
     if (onStage) {
       const charSlot = batch
         .slice(0, indexInBatch + 1)

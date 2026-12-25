@@ -1,3 +1,4 @@
+import { studioPmx } from './vite-plugins/studioPmx';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -7,15 +8,11 @@ import {stylePackProxyPlugin} from './vite-plugins/stylePackProxy';
 export default defineConfig(() => {
   return {
     base: './',
-    plugins: [react(), tailwindcss(), stylePackProxyPlugin()],
+    plugins: [studioPmx(), react(), tailwindcss(), stylePackProxyPlugin()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
         '@standalone': path.resolve(__dirname, 'vendor/animastage-standalone'),
-        'three-stdlib-mmdparser': path.resolve(
-          __dirname,
-          'node_modules/three-stdlib/libs/mmdparser.js'
-        ),
       },
     },
     define: {

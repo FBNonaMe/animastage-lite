@@ -12,9 +12,8 @@ export function buildSoftwareApplicationSchema(
     applicationCategory: 'MultimediaApplication',
     operatingSystem: 'Web, Android',
     url: pageUrl,
-    downloadUrl: ANDROID_RELEASE.playStore.url ?? ANDROID_RELEASE.directUrl,
+    downloadUrl: ANDROID_RELEASE.playStore.url,
     softwareVersion: ANDROID_RELEASE.version,
-    fileSize: `${ANDROID_RELEASE.sizeMb}MB`,
     description,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     author: {

@@ -1,3 +1,4 @@
+import type { TimelineTrackId, TimelineKeyframe, BoneState, MorphState } from '../types';
 import * as THREE from 'three';
 import type { TimelineBoneMap, TimelineBoneTrack } from '../utils/genericSkeletonBinding';
 import { getTimelineBoneMap } from '../utils/genericSkeletonBinding';

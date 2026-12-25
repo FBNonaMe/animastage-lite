@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { AppState, CameraMode, ViewportFormat } from '../../types';
 import type { ModelAnalysisReport } from '../../analyzer/types';
-import type { StudioUiMode } from '../../flow/types';
-import { loadUiMode, saveUiMode } from '../../flow/storage';
-import type { EditorInterfaceId } from '../../uiVersions';
-import { loadEditorInterface, saveEditorInterface } from '../../uiVersions';
 import {
   SceneManager,
   getCameraTemplateForScene,
@@ -76,10 +72,6 @@ export function useProductLayer(opts: UseProductLayerOptions) {
     []
   );
 
-  const [uiMode, setUiMode] = useState<StudioUiMode>(() => loadUiMode());
-  const [editorInterface, setEditorInterface] = useState<EditorInterfaceId>(() =>
-    loadEditorInterface()
-  );
   const [qualityMode, setQualityMode] = useState<QualityMode>(() =>
     inferQualityMode(opts.appState)
   );
@@ -117,7 +109,7 @@ export function useProductLayer(opts: UseProductLayerOptions) {
     [opts.appState.objects, sceneGraphMeta, sceneGraphGroups]
   );
 
-  const toastTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string, ms = 3000) => {
     if (toastTimerRef.current != null) {
       window.clearTimeout(toastTimerRef.current);
@@ -127,16 +119,6 @@ export function useProductLayer(opts: UseProductLayerOptions) {
       setToast(null);
       toastTimerRef.current = null;
     }, ms);
-  }, []);
-
-  const handleUiModeChange = useCallback((mode: StudioUiMode) => {
-    setUiMode(mode);
-    saveUiMode(mode);
-  }, []);
-
-  const handleEditorInterfaceChange = useCallback((id: EditorInterfaceId) => {
-    setEditorInterface(id);
-    saveEditorInterface(id);
   }, []);
 
   const handleQualityModeChange = useCallback((next: QualityMode) => {
@@ -341,7 +323,7 @@ export function useProductLayer(opts: UseProductLayerOptions) {
     (scene: AnimaStageScene, viewerSafe: boolean) => {
       setQualityMode(viewerSafe ? 'performance' : scene.settings.quality);
       const camTpl = getCameraTemplateForScene(scene);
-      if (camTpl) optsRef.current.applyTemplate(camTpl);
+      if (viewerSafe && camTpl && !scene.camera.keyframes?.length && !scene.camera.cameraVmdFileName) optsRef.current.applyTemplate(camTpl);
       if (viewerSafe) optsRef.current.setPlaying(true);
     },
     []
@@ -366,35 +348,53 @@ export function useProductLayer(opts: UseProductLayerOptions) {
     [sceneManager, finishSceneRestore]
   );
 
-  const handleSaveProject = useCallback(() => {
-    sceneManager.saveToFile();
-    setHasSaved(true);
-    showToast('Project saved as .animastage');
+  const handleSaveProject = useCallback(async () => {
+    try {
+      const { stored, result } = await sceneManager.saveToFile();
+      setHasSaved(stored || hasStoredScene());
+      if (!result.ok) {
+        showToast(stored ? 'Saved locally only. File export failed.' : 'Save failed. Check available storage.', 4500);
+      } else {
+        const message = result.method === 'native' ? result.message : 'Project saved as .animastage';
+        showToast(stored ? message : message + ' Local copy could not be updated.', 4000);
+      }
+    } catch {
+      showToast('Could not export this project. Check available storage.', 4000);
+    }
   }, [sceneManager, showToast]);
+
+  const openDocument = useCallback(async (scene: AnimaStageScene) => {
+    try {
+      if (scene.sourceDemoId && !optsRef.current.appState.models.length) {
+        await restoreSceneWithDemo(scene);
+      } else {
+        const loaded = [...optsRef.current.appState.models];
+        for (const saved of scene.models) {
+          const i = loaded.findIndex(m => m.id === saved.id || (saved.modelFileName && m.modelFileName === saved.modelFileName));
+          if (i >= 0) loaded.splice(i, 1);
+          else if (saved.modelFileName) {
+            showToast('Import ' + saved.modelFileName + ' and its assets first, then reopen the project.', 6000);
+            return;
+          }
+        }
+        applyScene(scene);
+      }
+      showToast('Loaded ' + scene.name);
+    } catch {
+      showToast('Could not restore this project.', 4000);
+    }
+  }, [applyScene, restoreSceneWithDemo, showToast]);
 
   const handleLoadProject = useCallback(() => {
     const saved = sceneManager.loadLocal();
-    if (!saved) return;
-    applyScene(saved);
-    showToast('Project restored');
-  }, [sceneManager, applyScene, showToast]);
+    if (saved) void openDocument(saved);
+    else showToast('No readable saved project found.');
+  }, [sceneManager, openDocument, showToast]);
 
-  const handleLoadProjectFile = useCallback(
-    (raw: string) => {
-      try {
-        const scene = sceneManager.parseFile(raw);
-        if (scene.sourceDemoId && optsRef.current.appState.models.length === 0) {
-          void restoreSceneWithDemo(scene);
-        } else {
-          applyScene(scene);
-        }
-        showToast(`Loaded ${scene.name}`);
-      } catch {
-        showToast('Invalid project file');
-      }
-    },
-    [sceneManager, applyScene, restoreSceneWithDemo, showToast]
-  );
+  const handleLoadProjectFile = useCallback((raw: string) => {
+    try { void openDocument(sceneManager.parseFile(raw)); }
+    catch { showToast('Invalid project file'); }
+  }, [sceneManager, openDocument, showToast]);
 
   const handleShareScene = useCallback(async () => {
     setShareBusy(true);
@@ -420,6 +420,8 @@ export function useProductLayer(opts: UseProductLayerOptions) {
         return {
           ...m,
           activeVmdIndex: next,
+          activeTemplateId: null,
+          libraryAssetId: null,
           vmdPlaybackEnabled: true,
           hasVmdAnimation: (m.vmdBlobUrls?.length ?? 0) > 0,
         };
@@ -572,8 +574,6 @@ export function useProductLayer(opts: UseProductLayerOptions) {
 
   return {
     sceneManager,
-    uiMode,
-    editorInterface,
     qualityMode,
     shareBusy,
     toast,
@@ -583,8 +583,6 @@ export function useProductLayer(opts: UseProductLayerOptions) {
     hasSaved,
     sceneGraph,
     lockedObjectIds,
-    handleUiModeChange,
-    handleEditorInterfaceChange,
     handleQualityModeChange,
     handleSaveProject,
     handleLoadProject,

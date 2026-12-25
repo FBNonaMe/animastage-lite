@@ -395,7 +395,7 @@ export default function SceneEnvironment({
   if (!cinematic) {
     return (
       <>
-        <color attach="background" args={['#e8ecf4']} />
+        <color attach="background" args={[sceneComposer?.bgMode === 'custom' ? sceneComposer.bgCustomColor : '#e8ecf4']} />
         <SceneLighting
           visualFx={visualFx}
           ultraPhoto={ultraPhoto}
@@ -419,7 +419,7 @@ export default function SceneEnvironment({
         ? '#080810'
         : sceneComposer?.bgMode === 'transparent'
           ? '#000000'
-          : scene.background;
+          : sceneComposer?.bgMode === 'custom' ? sceneComposer.bgCustomColor : scene.background;
 
   return (
     <>

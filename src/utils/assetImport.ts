@@ -1,3 +1,4 @@
+import { isMobileRuntime } from './platform';
 import JSZip from 'jszip';
 import { isStylePackBundle } from '../stylePacks/validate';
 import {
@@ -139,34 +140,53 @@ function modelSortKey(file: File): string {
   return `${String(depth).padStart(4, '0')}:${file.name.toLowerCase()}`;
 }
 
-export async function extractZipToFiles(file: File): Promise<File[]> {
+// Bound the entire import, including nested archives. Read sequentially so dozens
+// of large images never decompress at the same time on Android.
+function archiveBudget() {
+  return { bytes: (isMobileRuntime() ? 384 : 1024) * 1024 ** 2, entries: 5000 };
+}
+
+export async function extractZipToFiles(file: File, budget = archiveBudget()): Promise<File[]> {
+  if (file.size > budget.bytes) throw new Error('ZIP too large. Select the model and its textures separately.');
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(await file.arrayBuffer());
+    zip = await JSZip.loadAsync(await file.arrayBuffer(), {
+      decodeFileName: bytes => {
+        const raw = Array.isArray(bytes) ? Uint8Array.from(bytes, Number) : new Uint8Array(bytes);
+        try { return new TextDecoder('utf-8', { fatal: true }).decode(raw); }
+        catch { return new TextDecoder('shift_jis').decode(raw); }
+      },
+    });
   } catch {
-    throw new Error(`Could not read "${file.name}" — file may be corrupted or not a ZIP archive.`);
+    throw new Error('Cannot open ZIP. Check the archive and remove password protection.');
   }
-
   const out: File[] = [];
-  const tasks: Promise<void>[] = [];
-
-  for (const [relPath, entry] of Object.entries(zip.files)) {
-    if (entry.dir || isZipEntryJunk(relPath)) continue;
-    tasks.push(
-      entry.async('blob').then((blob) => {
-        const rel = String(relPath ?? '').replace(/\\/g, '/').replace(/^\/+/, '');
-        if (!rel || isZipEntryJunk(rel)) return;
-        const name = rel.split('/').filter(Boolean).pop() || rel;
-        const zipFile = new File([blob], name, {
-          type: blob.type || 'application/octet-stream',
-        });
-        Object.defineProperty(zipFile, '_mmdRelativePath', { value: rel, enumerable: false });
-        out.push(zipFile);
-      })
-    );
+  for (const [path, entry] of Object.entries(zip.files)) {
+    if (entry.dir || isZipEntryJunk(path)) continue;
+    const rel = path.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!rel) continue;
+    const limitError = () => new Error('ZIP exceeds the memory budget. Select fewer files or one model folder.');
+    if (--budget.entries < 0) throw limitError();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    await new Promise<void>((resolve, reject) => {
+      const stream = (entry as JSZip.JSZipObject & {
+        internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array>;
+      }).internalStream('uint8array');
+      stream.on('data', chunk => {
+        budget.bytes -= chunk.byteLength;
+        if (budget.bytes < 0) {
+          stream.pause();
+          reject(limitError());
+        } else chunks.push(chunk as Uint8Array<ArrayBuffer>);
+      });
+      stream.on('error', reject);
+      stream.on('end', resolve);
+      stream.resume();
+    });
+    const item = new File(chunks, rel.split('/').pop() || rel, {type:'application/octet-stream'});
+    Object.defineProperty(item, '_mmdRelativePath', { value: rel });
+    out.push(item);
   }
-
-  await Promise.all(tasks);
   return out;
 }
 
@@ -177,12 +197,13 @@ async function expandAllArchives(
 ): Promise<File[]> {
   const all: File[] = [];
   const queue = [...files];
+  const budget = archiveBudget();
 
   while (queue.length > 0) {
     const file = queue.shift()!;
-    if (await looksLikeZipArchive(file)) {
+    if (getAssetExtension(file) === 'zip' || (!getAssetExtension(file) && await looksLikeZipArchive(file))) {
       onProgress?.(`Extracting ${file.name}…`);
-      const extracted = await extractZipToFiles(file);
+      const extracted = await extractZipToFiles(file, budget);
       if (extracted.length === 0) {
         throw new Error(
           `"${file.name}" is empty or contains no usable files. Ensure the archive includes a .pmx or .pmd model.`
@@ -311,7 +332,7 @@ export async function processImportedAssets(
   const { mmdCharacters, genericModels, models, hdrs, vmds, all, stats } = bundle;
   const characterCount = mmdCharacters.length + genericModels.length;
 
-  if (isStylePackBundle(all)) {
+  if (!characterCount && !vmds.length && !hdrs.length && isStylePackBundle(all)) {
     return { kind: 'style_pack' };
   }
 
@@ -349,10 +370,22 @@ export async function processImportedAssets(
     return { kind: 'hdr_only', hdrFiles: hdrs };
   }
 
+  // Reject invalid headers before allocating any object URLs or changing the scene.
+  for (const model of mmdCharacters) {
+    const header = new Uint8Array(await model.slice(0, 17).arrayBuffer());
+    const pmx = getAssetExtension(model) === 'pmx';
+    const magic = String.fromCharCode(...header.slice(0, pmx ? 4 : 3));
+    if (model.size < 64 || magic !== (pmx ? 'PMX ' : 'Pmd')) {
+      return { error: `${model.name} — invalid or incomplete MMD file.` };
+    }
+    if (pmx && (header[8] !== 8 || header[9] > 1 || header[10] > 4 ||
+        header.slice(11).some(n => ![1, 2, 4].includes(n)))) {
+      return { error: `${model.name} — unsupported PMX header.` };
+    }
+  }
   const fileMap = buildFileMapFromFiles(all);
-  const { motionVmds, cameraVmd } = await classifyVmdFiles(vmds);
-  const motionSources =
-    motionVmds.length > 0 ? motionVmds : vmds.filter((file) => file !== cameraVmd);
+  const urlFor = (file: File) => fileMap[fileRelPath(file)] ?? fileMap[file.name.toLowerCase()];
+  const { motionVmds: motionSources, cameraVmd } = await classifyVmdFiles(vmds);
 
   const manager = createAssetBundleLoadingManager(fileMap);
   const vmdPerMmd = distributeMotionVmds(mmdCharacters.length, motionSources, fileMap);
@@ -369,9 +402,12 @@ export async function processImportedAssets(
     const attachCamera = index === 0;
     return {
       name: modelFile.name.replace(/\.[^/.]+$/, ''),
-      blobUrl: `${fileMap[modelFile.name.toLowerCase()]}#${modelFile.name}`,
+      blobUrl: `${urlFor(modelFile)}#${modelFile.name}`,
       modelFileName: modelFile.name,
       modelFormat: 'mmd' as const,
+      modelByteSize: modelFile.size,
+      contentFingerprint: fileRelPath(modelFile) + ':' + modelFile.size,
+      assetKind: inferAssetKindFromName(modelFile.name),
       manager,
       fileMap,
       vmdBlobUrls,
@@ -384,7 +420,7 @@ export async function processImportedAssets(
 
   const processedGeneric: ProcessedMMDFiles[] = genericModels.map((modelFile) => ({
     name: modelFile.name.replace(/\.[^/.]+$/, ''),
-    blobUrl: `${fileMap[modelFile.name.toLowerCase()]}#${modelFile.name}`,
+    blobUrl: `${urlFor(modelFile)}#${modelFile.name}`,
     modelFileName: modelFile.name,
     modelByteSize: modelFile.size,
     contentFingerprint: `${modelFile.name.toLowerCase()}:${modelFile.size}`,

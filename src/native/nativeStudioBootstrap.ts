@@ -25,7 +25,7 @@ export function bootstrapNativeRoute(): void {
 
 /** Performance-first defaults for WebView — keeps VMD/physics core unchanged. */
 export function nativeStudioStatePatch(): Partial<AppState> {
-  const patch = qualityModeToPatch('balanced');
+  const patch = qualityModeToPatch('performance');
   return {
     characterQuality: patch.characterQuality,
     physicsMode: patch.physicsMode,

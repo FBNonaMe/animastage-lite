@@ -1,4 +1,5 @@
-import type { AnimeNprSettings, RenderMode } from '../types';
+import type { RenderMode } from '../types';
+import type { AnimeNprSettings } from '../standaloneEffects/types';
 import { DEFAULT_ANIME_NPR_SETTINGS } from '../standaloneEffects/presets';
 
 export function isAnimeNprMode(renderMode?: RenderMode): boolean {

@@ -1,0 +1,5 @@
+• One English workspace in portrait and landscape.
+• Search and pin tools. Adjust model transforms and switch VMD clips.
+• Step through frames, name markers and loop a range at five preview speeds.
+• Save camera views and recover previous project edits.
+• Improved startup and handling of damaged files, missing assets and large imports.

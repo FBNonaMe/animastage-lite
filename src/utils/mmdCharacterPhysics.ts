@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type { MMDAnimationHelper, MMDPhysics } from 'three-stdlib';
-import { PHYSICS_RIGID_BODY_SOFT_CAP } from '../physics/physicsEligibility';
+import { PHYSICS_RIGID_BODY_HARD_CAP, PHYSICS_RIGID_BODY_SOFT_CAP } from '../physics/physicsEligibility';
 
 export interface MmdPhysicsRigidBodyParams {
   name?: string;
@@ -31,6 +31,7 @@ export interface MmdPhysicsBodyWrapper {
     getLinearVelocity: () => { x: () => number; y: () => number; z: () => number };
     getAngularVelocity: () => { x: () => number; y: () => number; z: () => number };
     setCollisionFlags: (flags: number) => void;
+    getActivationState?: () => number;
     setActivationState: (state: number) => void;
     applyCentralForce: (v: unknown) => void;
     activate: (force?: boolean) => void;
@@ -152,11 +153,11 @@ export function getPhysicsAddParams(
   extra: Record<string, unknown> = {},
   rigidBodyCount = 0
 ): Record<string, unknown> {
-  const wantPhysics = physicsEnabled && !ammoPhysicsBroken;
+  const wantPhysics = physicsEnabled && !ammoPhysicsBroken && rigidBodyCount <= PHYSICS_RIGID_BODY_HARD_CAP;
   const heavy = rigidBodyCount > PHYSICS_RIGID_BODY_SOFT_CAP;
   return {
     physics: wantPhysics,
-    warmup: wantPhysics ? (heavy ? 20 : settings.physicsWarmup) : 0,
+    warmup: wantPhysics ? Math.min(heavy ? 4 : 8, settings.physicsWarmup) : 0,
     unitStep: 1 / effectivePhysRate(settings),
     maxStepNum: heavy ? 2 : effectivePhysSub(settings),
     gravity: new THREE.Vector3(0, -98 * settings.physicsGravity, 0),

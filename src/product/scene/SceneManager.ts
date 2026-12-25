@@ -49,12 +49,12 @@ export class SceneManager {
     this.restore(scene, options);
   }
 
-  saveToFile(name?: string): AnimaStageScene {
+  async saveToFile(name?: string) {
     const scene = this.capture(name);
     const { appState } = this.bridge.read();
-    validateAndSaveScene(scene, appState);
-    downloadSceneFile(scene);
-    return scene;
+    const stored = validateAndSaveScene(scene, appState);
+    const result = await downloadSceneFile(scene);
+    return { stored, result };
   }
 
   saveLocal(): AnimaStageScene {

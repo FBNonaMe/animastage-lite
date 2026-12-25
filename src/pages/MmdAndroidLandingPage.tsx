@@ -2,7 +2,6 @@ import { type ReactNode } from 'react';
 import {
   Play,
   ChevronRight,
-  Download,
   Smartphone,
   Globe,
   Upload,
@@ -23,7 +22,7 @@ const PAGE_URL = `${SITE_URL}/mmd-android`;
 const SEO = {
   title: 'Run MMD on Android — AnimaStage Lite on Google Play',
   description:
-    'MMD Android studio on Google Play — load PMX & VMD, preview physics, export MP4. Free portrait app. Or run MikuMikuDance mobile in Chrome.',
+    'MMD Android studio on Google Play — load PMX & VMD, preview physics, export MP4. Free mobile app. Or run MikuMikuDance mobile in Chrome.',
   keywords:
     'MMD Android, AnimaStage Lite Google Play, MikuMikuDance mobile, run MMD on phone, PMX viewer Android',
 } as const;
@@ -63,8 +62,8 @@ const FEATURES = [
   { icon: Play, title: 'Real-time playback', desc: 'Watch dances with Bullet physics — MikuMikuDance mobile preview in WebGL.' },
   { icon: Video, title: 'MP4 export', desc: 'Record Shorts or widescreen video; save via Share to Files or Gallery.' },
   { icon: Shield, title: 'Client-side only', desc: 'Models stay on your device. No account, no cloud upload required.' },
-  { icon: Sparkles, title: 'Portrait studio UI', desc: 'Scene, Control, Camera, and FX tabs — built for one-hand use.' },
-  { icon: Globe, title: 'Browser or app', desc: 'Run MMD in Chrome, or install from Google Play for fullscreen portrait studio.' },
+  { icon: Sparkles, title: 'Adaptive studio UI', desc: 'Scene, Control, Camera, and FX tabs — built for one-hand use.' },
+  { icon: Globe, title: 'Browser or app', desc: 'Run MMD in Chrome, or install from Google Play for fullscreen editing.' },
 ] as const;
 
 export default function MmdAndroidLandingPage({
@@ -204,7 +203,7 @@ export default function MmdAndroidLandingPage({
               <a href={getGooglePlayUrl()} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:text-emerald-300 font-semibold">
                 Google Play
               </a>{' '}
-              — portrait studio, opens straight into the editor. Free · Everyone · {ANDROID_RELEASE.minAndroid}.
+              — mobile studio, opens straight into the editor. Free · Everyone · {ANDROID_RELEASE.minAndroid}.
             </p>
             <div className="glass-panel rounded-2xl p-5 sm:p-6 border border-emerald-500/20 mb-6">
               <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm mb-4">
@@ -218,7 +217,7 @@ export default function MmdAndroidLandingPage({
                 </span>
                 <span>
                   <span className="text-zinc-500">Orientation </span>
-                  <strong className="text-zinc-200">Portrait</strong>
+                  <strong className="text-zinc-200">{ANDROID_RELEASE.orientation}</strong>
                 </span>
               </div>
               <ul className="space-y-2 mb-6">
@@ -243,27 +242,7 @@ export default function MmdAndroidLandingPage({
               ))}
             </ol>
 
-            <details className="glass-panel rounded-xl border border-white/5 p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-zinc-400 hover:text-zinc-200">
-                Advanced: sideload debug APK (optional)
-              </summary>
-              <p className="text-sm text-zinc-500 mt-3 mb-3">
-                Developers and testers can still install the direct APK ({ANDROID_RELEASE.sizeHint}).
-              </p>
-              <ol className="list-decimal list-inside space-y-2 text-sm text-zinc-500 mb-4">
-                {ANDROID_RELEASE.sideloadInstallSteps.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ol>
-              <a
-                href={ANDROID_RELEASE.url}
-                download={ANDROID_RELEASE.downloadName}
-                className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-400 hover:text-emerald-300"
-              >
-                <Download className="w-4 h-4" />
-                Download {ANDROID_RELEASE.downloadName}
-              </a>
-            </details>
+
           </div>
         </section>
 

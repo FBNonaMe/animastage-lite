@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { AppState, MMDModel, TimelineKeyframe, TimelineTrackId } from '../types';
 import { createEmptyKeyframes, mergeTimelineKeyframes } from '../components/TimelineLogic';
 import { createDefaultLayers } from '../editor/animationLayers';
@@ -36,9 +36,15 @@ export function useEditorDocument(
 
   const appStateRef = useRef(appState);
   appStateRef.current = appState;
-  const pmxBufferCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
   const analysisTokenRef = useRef<string | null>(null);
-  const analysisTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const analysisTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = analysisTimers.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   const updateModelKeyframes = useCallback(
     (modelId: string, keyframes: TimelineKeyframe[], commit = true) => {
@@ -239,7 +245,7 @@ export function useEditorDocument(
           !/\.(glb|gltf|vrm|fbx|obj)$/i.test(fileName);
 
         let pmxBuffer = wantsPmxParse
-          ? (opts?.pmxBuffer ?? pmxBufferCacheRef.current.get(modelId) ?? null)
+          ? (opts?.pmxBuffer ?? null)
           : null;
         if (!pmxBuffer && wantsPmxParse && opts?.fileMap && opts?.modelFileName) {
           const key = opts.modelFileName.toLowerCase();
@@ -247,7 +253,6 @@ export function useEditorDocument(
           const fetchUrl = rawUrl?.split('#')[0];
           if (fetchUrl?.startsWith('blob:')) {
             pmxBuffer = await fetch(fetchUrl).then((r) => r.arrayBuffer());
-            if (pmxBuffer) pmxBufferCacheRef.current.set(modelId, pmxBuffer);
           }
         }
 
@@ -330,7 +335,6 @@ export function useEditorDocument(
       setAppState((prev) => registerCharacterProfile(prev, modelId, meta.bones, mesh ?? null));
 
       if (mesh) {
-        const existingModel = appStateRef.current.models.find((m) => m.id === modelId);
 
         setAppState((prev) => ({
           ...prev,
@@ -356,42 +360,22 @@ export function useEditorDocument(
           ),
         }));
 
-        if (analysisTimerRef.current) clearTimeout(analysisTimerRef.current);
-        analysisTimerRef.current = setTimeout(() => {
-          analysisTimerRef.current = null;
+        clearTimeout(analysisTimers.current.get(modelId));
+        analysisTimers.current.set(modelId, setTimeout(() => {
+          analysisTimers.current.delete(modelId);
           const model = appStateRef.current.models.find((m) => m.id === modelId);
           if (!model) return;
 
           void (async () => {
             const format = model.modelFormat ?? 'mmd';
-            const fileName = model.modelFileName ?? '';
-            const wantsPmxParse =
-              format === 'mmd' &&
-              /\.pm[xd]$/i.test(fileName) &&
-              !/\.(glb|gltf|vrm|fbx|obj)$/i.test(fileName);
-
-            let pmxBuffer: ArrayBuffer | null = null;
-            if (wantsPmxParse) {
-              pmxBuffer = pmxBufferCacheRef.current.get(modelId) ?? null;
-              if (!pmxBuffer && model.fileMap && model.modelFileName) {
-                const key = model.modelFileName.toLowerCase();
-                const rawUrl = model.fileMap[key] ?? model.fileMap[model.modelFileName];
-                const fetchUrl = rawUrl?.split('#')[0];
-                if (fetchUrl?.startsWith('blob:')) {
-                  pmxBuffer = await fetch(fetchUrl).then((r) => r.arrayBuffer());
-                  if (pmxBuffer) pmxBufferCacheRef.current.set(modelId, pmxBuffer);
-                }
-              }
-            }
-
+            // The importer already validated and decoded this model. The
+            // explicit reanalyze action can still request a raw-file scan.
             const cisReport = await runCisPipeline(mesh, {
               modelId,
               modelFileName: model.modelFileName,
               modelFormat: format,
               contentFingerprint: model.contentFingerprint,
               fileMap: model.fileMap,
-              pmxBuffer,
-              pmxByteSize: pmxBuffer?.byteLength,
               applyRepairs: true,
             });
 
@@ -415,7 +399,7 @@ export function useEditorDocument(
           })().catch((err) => {
             console.warn('[CIS] Failed:', err);
           });
-        }, 400);
+        }, 400));
       }
     },
     [setAppState, runModelAnalysis]

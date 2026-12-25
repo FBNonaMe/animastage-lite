@@ -9,3 +9,4 @@ coverage/
 public/app-debug.apk
 store/releases/*.aab
 android/keystore.properties
+.qa-studio/

@@ -196,7 +196,7 @@ export default function FxSettingsPanel({
                 onClick={onOpenCineStudio}
                 className="w-full text-[9px] font-bold px-2 py-2 rounded border border-cyan-500/40 bg-cyan-600/30 text-cyan-100 hover:bg-cyan-500/40 cursor-pointer"
               >
-                Открыть Cine Studio
+                Open Cine Studio
               </button>
             ) : null}
             {onOpenReferenceCameraStudio ? (

@@ -84,7 +84,7 @@ export function resolveExportProfile(
 }
 
 export function pickExportProfileForPlatform(
-  platform: 'youtube_shorts' | 'tiktok' | 'instagram_reels' | 'youtube',
+  platform: import('../../../smartMetadata/types').SocialPlatformId,
   prefer4k = false
 ): CinematicExportProfileId {
   if (platform === 'youtube') {

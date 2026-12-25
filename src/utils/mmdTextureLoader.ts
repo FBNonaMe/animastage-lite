@@ -1,3 +1,4 @@
+import { isMobileRuntime } from './platform';
 import * as THREE from 'three';
 import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { TGALoader } from 'three/addons/loaders/TGALoader.js';
@@ -68,7 +69,7 @@ function textureFromDdsBuffer(buffer: ArrayBuffer): THREE.CompressedTexture {
     texData.mipmaps,
     texData.width,
     texData.height,
-    texData.format,
+    texData.format as THREE.CompressedPixelFormat,
     THREE.UnsignedByteType
   );
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -82,7 +83,32 @@ function textureFromDdsBuffer(buffer: ArrayBuffer): THREE.CompressedTexture {
 async function textureFromImageBuffer(buffer: ArrayBuffer, mime: string): Promise<THREE.Texture> {
   const blob = new Blob([buffer], { type: mime });
   try {
-    const bitmap = await createImageBitmap(blob);
+    const max = isMobileRuntime() ? 1024 : 4096;
+    const resize = (width: number, height: number): ImageBitmapOptions => {
+      const scale = max / Math.max(width, height);
+      return scale < 1 ? {
+        resizeWidth: Math.max(1, Math.round(width * scale)),
+        resizeHeight: Math.max(1, Math.round(height * scale)),
+        resizeQuality: 'high', premultiplyAlpha: 'none'
+      } : { premultiplyAlpha: 'none' };
+    };
+    // Let the image decoder produce a preview directly for common MMD atlases.
+    const header = new DataView(buffer);
+    let options: ImageBitmapOptions = { premultiplyAlpha: 'none' };
+    if (mime === 'image/png' && header.byteLength >= 24) {
+      options = resize(header.getUint32(16), header.getUint32(20));
+    } else if (mime === 'image/bmp' && header.byteLength >= 26 && header.getUint32(14, true) >= 40) {
+      options = resize(header.getUint32(18, true), Math.abs(header.getInt32(22, true)));
+    }
+    let bitmap = await createImageBitmap(blob, options);
+    if (Math.max(bitmap.width, bitmap.height) > max) {
+      const original = bitmap;
+      try {
+        bitmap = await createImageBitmap(original, resize(original.width, original.height));
+      } finally {
+        original.close();
+      }
+    }
     const texture = new THREE.Texture(bitmap);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.needsUpdate = true;
@@ -179,38 +205,72 @@ function applyLoadedTexture(target: THREE.Texture, loaded: THREE.Texture): void 
  * Must return a Texture synchronously — MMDLoader assigns texture.readyCallbacks
  * on the return value before the async load completes.
  */
+const queue: (() => Promise<void>)[] = [];
+let active = 0;
+function drain() {
+  while (queue.length && active < (isMobileRuntime() ? 1 : 3)) {
+    active++;
+    void queue.shift()!().finally(() => { active--; drain(); });
+  }
+}
+
 export class MMDFlexibleTextureLoader extends THREE.Loader {
   load(
     url: string,
     onLoad?: (texture: THREE.Texture) => void,
-    onProgress?: (event: ProgressEvent<EventTarget>) => void,
+    _onProgress?: (event: ProgressEvent<EventTarget>) => void,
     onError?: (error: unknown) => void
   ): THREE.Texture {
-    const texture = new THREE.Texture();
-
-    if (!url) {
-      onError?.(new Error('MMDFlexibleTextureLoader: empty URL'));
-      return texture;
-    }
-
-    const fileLoader = new THREE.FileLoader(this.manager);
-    fileLoader.setResponseType('arraybuffer');
-    fileLoader.load(
-      url,
-      (buffer) => {
-        textureFromBuffer(buffer as ArrayBuffer)
-          .then((loaded) => {
-            applyLoadedTexture(texture, loaded);
-            onLoad?.(texture);
-          })
-          .catch((error) => {
-            onError?.(error);
-          });
-      },
-      onProgress,
-      onError
-    );
-
+    // A pending map samples as black/transparent. Keep the complete model
+    // visible in its PMX base colors while external images decode.
+    const preview = document.createElement('canvas');
+    preview.width = preview.height = 1;
+    const ctx = preview.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, 1, 1);
+    const texture = new THREE.Texture(preview);
+    texture.needsUpdate = true;
+    texture.userData.studioTexture = true;
+    const abort = new AbortController();
+    texture.addEventListener('dispose', () => {
+      abort.abort();
+      if (typeof ImageBitmap !== "undefined" && texture.image instanceof ImageBitmap) texture.image.close();
+    });
+    const resolved = this.manager.resolveURL(url);
+    this.manager.itemStart(url);
+    queue.push(async () => {
+      try {
+        if (abort.signal.aborted) return;
+        if (!resolved) throw new Error('Missing texture');
+        const response = await fetch(resolved, { signal: abort.signal });
+        if (!response.ok) throw new Error('Cannot read texture');
+        const loaded = await textureFromBuffer(await response.arrayBuffer());
+        if (abort.signal.aborted) {
+          if (typeof ImageBitmap !== "undefined" && loaded.image instanceof ImageBitmap) loaded.image.close();
+          loaded.dispose();
+          return;
+        }
+        applyLoadedTexture(texture, loaded);
+        onLoad?.(texture);
+      } catch (error) {
+        if (abort.signal.aborted) return;
+        if (onError) onError(error);
+        else {
+          // White multiplies the PMX diffuse color without hiding untextured models.
+          const pixel = document.createElement('canvas');
+          pixel.width = pixel.height = 1;
+          const ctx = pixel.getContext('2d')!;
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, 1, 1);
+          texture.image = pixel;
+          texture.needsUpdate = true;
+          onLoad?.(texture);
+        }
+      } finally {
+        this.manager.itemEnd(url);
+      }
+    });
+    queueMicrotask(drain);
     return texture;
   }
 }
