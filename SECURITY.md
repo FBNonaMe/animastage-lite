@@ -4,12 +4,7 @@ AnimaStage Lite is an open-source, client-side web application. Security issues 
 
 ## Supported Versions
 
-Security fixes are provided for the **latest release** on the default branch (`main`). Older tags may receive fixes at maintainer discretion.
-
-| Version   | Supported |
-| --------- | --------- |
-| 1.0.x     | ✅ Yes    |
-| &lt; 1.0  | ❌ No     |
+Please reproduce issues on the latest version of `main` or the current 1.5.1 release. Older releases receive fixes at the maintainer’s discretion.
 
 Pre-release builds, forks, and unmerged branches are **not** officially supported.
 
@@ -31,7 +26,7 @@ Please **do not** open public issues for the following (they may be closed witho
 - Bugs in **upstream** libraries only (Three.js, Vite, yjs, etc.) — report to those projects; we still welcome links if our integration is at fault
 - **Denial of service** from very large PMX/VMD files or extreme GPU load (expected for heavy 3D in-browser)
 - Issues that require the victim to **paste a malicious API key** or run a modified build you supplied
-- **`VITE_*` secrets in the client bundle** — by design, Vite embeds `VITE_` variables in frontend code. Do not put production secrets in `.env` for public deployments; use a backend proxy for sensitive keys (e.g. Gemini)
+- **`VITE_*` secrets in the client bundle** — by design, Vite embeds `VITE_` variables in frontend code. Do not put production secrets in `.env` for public deployments; use a backend proxy for sensitive keys
 - Vulnerabilities in **deployments** you host (misconfigured CDN, missing HTTPS, old Node on a custom server) unless caused by this repo’s default build output
 - The **`android/`** folder unless you clearly show the same flaw exists in the web app and affects users
 
@@ -39,24 +34,16 @@ Please **do not** open public issues for the following (they may be closed witho
 
 **Please do not report security vulnerabilities through public GitHub Issues.**
 
-### Preferred: GitHub Private Security Advisory
+### Report privately
 
-1. Open the repository on GitHub.
-2. Go to **Security** → **Advisories** → **Report a vulnerability**.
-3. Describe the issue, steps to reproduce, impact, and affected version (e.g. `1.0.0`).
+Use [GitHub private vulnerability reporting](https://github.com/FBNonaMe/animastage-lite/security/advisories/new) if it is enabled. Otherwise use the support address under **App support** on the [official Google Play listing](https://play.google.com/store/apps/details?id=com.webmmd.suite) with the subject `[AnimaStage Lite] Security report`. Do not include account credentials, signing material or private user assets.
 
-### Alternative: Email
-
-If private advisories are unavailable, email the maintainer (replace with your contact when publishing):
-
-**security@YOUR_DOMAIN** — subject: `[AnimaStage Lite] Security report`
-
-Include:
+Include the following information.
 
 - Summary and severity (your assessment)
 - Steps to reproduce (minimal PoC)
 - Browser/OS and commit hash or release tag
-- Whether you believe `VITE_GEMINI_API_KEY` or collab signaling is involved
+- Whether you believe a cloud API key or collab signaling is involved
 
 ## What to Expect
 
@@ -82,11 +69,11 @@ We support good-faith security research on supported versions. Do not access dat
 
 ## Security Best Practices for Users
 
-- Do not commit `.env` or share `VITE_GEMINI_API_KEY` in screenshots or streams
+- Do not commit `.env` or share cloud API keys in screenshots or streams
 - Use only MMD content you trust; malicious models are a content risk, not only an app bug
 - For public sites, serve `dist/` over **HTTPS**
 - For WebRTC collab, use trusted signaling servers (`VITE_COLLAB_SIGNALING`)
 
 ## License
 
-This project is open source. Security reports do not grant a separate license to project code; follow the repository **LICENSE** file for usage terms.
+This project is open source. Security reports do not grant a separate license to project code; follow the repository [license](LICENSE) for usage terms.

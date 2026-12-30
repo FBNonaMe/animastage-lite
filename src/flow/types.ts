@@ -1,6 +1,7 @@
 import type { AppState, ViewportFormat } from '../types';
 
-
+/** Retained for the flow bar and the legacy mobile and Studio 3 panels. */
+export type StudioUiMode = 'beginner' | 'pro';
 
 /** How the user entered the studio from marketing. */
 export type StudioEntryFlow = 'default' | 'demo' | 'upload' | 'creator';

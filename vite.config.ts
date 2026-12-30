@@ -2,13 +2,33 @@ import { studioPmx } from './vite-plugins/studioPmx';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
+import {readFileSync} from 'node:fs';
 import {stylePackProxyPlugin} from './vite-plugins/stylePackProxy';
+
+// Include the license, notices and source link in web builds.
+function distributionNotices(): Plugin {
+  return {
+    name: 'animastage-distribution-notices',
+    generateBundle() {
+      const files = [
+        ['LICENSE', 'LICENSE.txt'],
+        ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
+        ['vendor/animastage-standalone/THIRD_PARTY_NOTICES.standalone.md', 'THIRD_PARTY_NOTICES.standalone.md'],
+        ['vendor/animastage-standalone/assets/effects-library/licenses/ray-mmd-MIT.txt', 'ray-mmd-MIT.txt'],
+      ];
+      for (const [input, fileName] of files) {
+        const source = readFileSync(path.resolve(__dirname, input), 'utf8');
+        this.emitFile({ type: 'asset', fileName, source });
+      }
+    },
+  };
+}
 
 export default defineConfig(() => {
   return {
     base: './',
-    plugins: [studioPmx(), react(), tailwindcss(), stylePackProxyPlugin()],
+    plugins: [studioPmx(), react(), tailwindcss(), stylePackProxyPlugin(), distributionNotices()],
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

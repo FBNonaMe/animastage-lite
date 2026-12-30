@@ -61,13 +61,26 @@ const empty = {
 }
 
 {
-  // localStorage may be unavailable in node — wrap
+  // Keep autosave assertions active even in a Node process without Web Storage.
+  const memory = new Map<string, string>();
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      setItem: (key: string, value: string) => memory.set(key, value),
+      getItem: (key: string) => memory.get(key) ?? null,
+    },
+  });
   try {
     autosaveProjectJson('{"ok":true}');
     assert.equal(loadAutosaveJson(), '{"ok":true}');
-    assert.ok(listAutosaveHistory().length >= 1);
-  } catch {
-    console.log('wave3-smoke: skip autosave (no localStorage)');
+    assert.deepEqual(listAutosaveHistory(), ['{"ok":true}']);
+    for (let frame = 1; frame <= 6; frame++) autosaveProjectJson(JSON.stringify({ frame }));
+    autosaveProjectJson('{"frame":6}');
+    assert.deepEqual(listAutosaveHistory().map(item => JSON.parse(item).frame), [6, 5, 4, 3, 2]);
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 }
 
