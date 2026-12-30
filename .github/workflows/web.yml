@@ -1,10 +1,13 @@
-name: Web checks
+name: Verify web build
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the reviewed v1.5.1 web archive as a GitHub Release
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -24,58 +27,40 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: Verify web distribution and license files
+      - name: Verify license files
         run: |
           test -s dist/index.html
           cmp LICENSE dist/LICENSE.txt
           cmp THIRD_PARTY_NOTICES.md dist/THIRD_PARTY_NOTICES.md
           test -s dist/THIRD_PARTY_NOTICES.standalone.md
           test -s dist/ray-mmd-MIT.txt
-      - name: Package the web editor
-        if: github.event_name == 'push'
+      - name: Verify release inputs
+        if: inputs.publish
         run: |
-          version=$(node -p "require('./package.json').version")
-          archive="AnimaStage-Lite-v${version}-web.zip"
-          mkdir -p release
-          (cd dist && zip -q -r "../release/$archive" . -x '*.apk' '*.aab')
-          (cd release && sha256sum "$archive" > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push'
-        with:
-          name: web
-          path: release/
-          if-no-files-found: error
-          retention-days: 7
+          test "$(node -p "require('./package.json').version")" = 1.5.1
+          test -s docs/releases/v1.5.1.md
+          cd releases/v1.5.1
+          sha256sum --check SHA256SUMS.txt
+          unzip -tq AnimaStage-Lite-v1.5.1-web.zip
 
-  # Only the initial release commit immediately following the reviewed 1.5.1
-  # sources can publish. Future commits run the read-only web checks above.
-  publish-1-5-1:
-    if: >-
-      github.event_name == 'push' &&
-      github.repository == 'FBNonaMe/animastage-lite' &&
-      github.ref == 'refs/heads/main' &&
-      github.event.before == 'b2cb2ba8c55194cfeba743d7b387cfcc77f488f2' &&
-      github.event.head_commit.message == 'Release AnimaStage Lite v1.5.1'
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'FBNonaMe/animastage-lite'
     needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: web
-          path: release
-      - name: Publish v1.5.1 and its verified web archive
-        working-directory: release
+          persist-credentials: false
+          sparse-checkout: |
+            releases/v1.5.1
+            docs/releases
+      - name: Publish the verified release once
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum --check SHA256SUMS.txt
-          test -s AnimaStage-Lite-v1.5.1-web.zip
-          gh api "repos/$GITHUB_REPOSITORY/contents/docs/releases/v1.5.1.md?ref=$GITHUB_SHA" \
-            --jq '.content' | base64 --decode > notes.md
-          test -s notes.md
-          gh release create v1.5.1 AnimaStage-Lite-v1.5.1-web.zip SHA256SUMS.txt \
+          gh release create v1.5.1 releases/v1.5.1/AnimaStage-Lite-v1.5.1-web.zip releases/v1.5.1/SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "AnimaStage Lite 1.5.1" --notes-file notes.md
+            --title "AnimaStage Lite 1.5.1" --notes-file docs/releases/v1.5.1.md

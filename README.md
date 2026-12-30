@@ -2,7 +2,7 @@
 
 Build a MikuMikuDance (MMD) scene in a browser or on Android. Import a character, apply a motion, then loop just the frames you want to refine. The editor opens on an empty scene and processes model files locally. No account or API key is required for this workflow.
 
-**[Open the studio](https://animastage-lite.app/app)** · [Google Play](https://play.google.com/store/apps/details?id=com.webmmd.suite) · [1.5.1 release notes](docs/releases/v1.5.1.md) · [Руководство на русском](STUDIO-1.5-RU.md)
+**[Open the studio](https://animastage-lite.app/app)** · [Google Play](https://play.google.com/store/apps/details?id=com.webmmd.suite) · [Web build 1.5.1](https://github.com/FBNonaMe/animastage-lite/raw/refs/heads/main/releases/v1.5.1/AnimaStage-Lite-v1.5.1-web.zip) · [Release notes](docs/releases/v1.5.1.md) · [Руководство на русском](STUDIO-1.5-RU.md)
 
 [![AnimaStage Lite 1.5.1 timeline, with a character on a neon stage and keyframes under the viewport](store/assets/AnimaStage-Lite-1.5.1-Foldables-en-US/04-Outer-Timeline-2016x1260.png)](https://animastage-lite.app/app)
 
