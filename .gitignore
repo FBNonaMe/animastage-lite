@@ -8,5 +8,11 @@ coverage/
 !.env.example
 public/app-debug.apk
 store/releases/*.aab
+# Keep local signing credentials and SDK paths out of the source tree.
 android/keystore.properties
+android/java.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
 .qa-studio/
